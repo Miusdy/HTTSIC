@@ -1,0 +1,14 @@
+{
+  "resize_width": 640,
+  "mirror": false,
+  "window_s": 0.3,
+  "ema_alpha": 0.4,
+  "confirm_s": 0.1,
+  "eval_warmup_s": 0.4,
+  "dx_threshold": 0.02,
+  "area_ratio_threshold": 0.08,
+  "slider_speed": 0.4,
+  "radius_speed": 35.0,
+  "video_codec": "mp4v",
+  "video_extension": ".mp4"
+}

@@ -1,0 +1,128 @@
+# Windows 开发环境记录
+
+核验日期：2026-11-14，Asia/Shanghai。目标：为后续 HTTSIC 开发准备本机工具链。
+
+## 扫描结果与选择
+
+| 项目 | 本机实际结果 |
+|---|---|
+| 系统 | Windows 11 家庭版中文版，x64，10.0.26300 |
+| CPU | Intel Core i7-14650HX |
+| 内存 / 磁盘 | 可见内存约 31.7 GiB；扫描时 C 盘空闲约 474 GiB |
+| PowerShell | 7.6.9 |
+| Git | 2.56.1.windows.1 |
+| Conda | Miniconda base，conda 26.9.4；没有创建新环境 |
+| Python | CPython 3.14.10，64 位，Anaconda 构建 |
+| VS Code | 1.144.0 x64 |
+| 摄像头枚举 | HD Webcam、IR Camera，系统设备状态 OK |
+| 工作目录初始内容 | 仅 roadmap.md 与开发文档；没有 .git、代码或旧 AGENTS.md |
+
+roadmap 推荐 Python 3.11，并允许先验证已有解释器。本机保留既有 3.14.10，经 Windows 二进制 wheel 安装和下述实测后采用；没有将推荐值伪装成本机版本，也不据此宣称支持所有 Python 版本。
+
+## 安装及本机配置
+
+最初缺少全部三个直接依赖。安装并验证后锁定：
+
+| 包 | 版本 |
+|---|---|
+| opencv-contrib-python | 4.14.0.94（cv2 4.14.0，WIN32UI） |
+| numpy | 2.5.4 |
+| matplotlib | 3.11.2 |
+
+通过现有 base 的 `-m pip install --user --only-binary=:all:` 安装；所需子依赖为 contourpy、cycler、fonttools、kiwisolver、pillow、pyparsing、python-dateutil、tzdata，packaging 已存在。没有批量升级 base、安装其他 OpenCV 分发包或添加编译工具链。直接依赖精确写入根目录 requirements.txt；未将整个 base freeze 写入项目。
+
+base 安装目录对当前用户不可写。首次默认用户安装出现桌面应用 LocalCache/Roaming 重定向，因此最终改用 `%USERPROFILE%\.python-userbase`，并持久设置用户级 `PYTHONUSERBASE`。最终三个模块均从该目录的 `Python314/site-packages` 导入。原应用缓存中的首次安装副本未作为最终运行环境，也未清理用户缓存。该变量原先未设置；切换前用户 site 中只有本次新增的 11 个包。
+
+该设置会改变此 Windows 用户后续 Python 进程的用户包根目录；不会改变 base 解释器或其系统 site-packages。以后使用其他 Python 版本时，其用户包子目录需独立安装。旧进程不会自动刷新继承环境，先点源本机配置或重启相应终端/IDE。
+
+补装 VS Code Python 2026.10.0，以及其随附的 Pylance 2026.4.1、debugpy 2026.6.0、Python Environments 1.42.0。本机 `.vscode/settings.json` 指定已验证 base 解释器、终端用户包目录及 UTF-8；`.env` 为 Python 扩展提供相同变量。此轮验证了扩展安装与配置文件，未把 IDE 调试会话列为已验收功能。
+
+本机路径和完整原始证据保存在 `.local/`（被 .gitignore 排除），避免提交个人绝对路径。可直接运行：
+
+```powershell
+. .\.local\use-environment.ps1
+& $ProjectPython scripts/check_environment.py
+& $ProjectPython -m pip check
+```
+
+对已有只读 base 重新安装本项目依赖：
+
+```powershell
+. .\.local\use-environment.ps1
+& $ProjectPython -m pip install --user --only-binary=:all: -r requirements.txt
+```
+
+## 最终验证证据
+
+完整报告：`.local/environment-final.json`，启动时间 `2026-11-14T12:22:01+08:00`。先前扫描报告保留以便区分最终安装路径。
+
+执行命令：
+
+```powershell
+. .\.local\use-environment.ps1
+& $ProjectPython scripts/check_environment.py --codecs --plot --camera 0 --gui --roi --report .local/environment-final.json
+& $ProjectPython -m pip check
+& $ProjectPython scripts/check_environment.py --help
+code --list-extensions --show-versions
+```
+
+上述报告已存在；复验时换用新的 `--report` 路径。
+
+| 检查 | 实际结果 |
+|---|---|
+| Python 包导入 / DLL | cv2、NumPy、matplotlib 正常，无 DLL 导入错误 |
+| OpenCV 分发包 | 仅桌面 contrib；无普通版/headless 叠加 |
+| KCF / CSRT | synthetic 640×480 图像，两者 init 返回 None、update 返回 true 和有效 160×160 框 |
+| mp4v/MP4 | 640×480、15 FPS，写 12 帧后逐帧解码 12 帧，FPS 一致 |
+| MJPG/AVI | 640×480、15 FPS，写 12 帧后逐帧解码 12 帧，FPS 一致 |
+| 空格路径 | 临时目录及视频文件名包含空格，读写通过 |
+| matplotlib | Agg 输出临时 PNG，由 OpenCV 解码为 640×480 |
+| 摄像头 0 | auto 选择 MSMF；连续 5 帧，640×480×3，报告 FPS=30；未保存或显示图像 |
+| imshow | 原生 Windows 窗口实际显示 synthetic 图像，通过标题栏关闭按钮退出 |
+| selectROI 确认 | Computer Use 鼠标拖拽并 Enter；实际返回 [220,141,160,160] |
+| selectROI 取消 | Esc 返回 [0,0,0,0]；进程正常退出 |
+| 依赖一致性 | pip check 输出 No broken requirements found |
+| CLI 帮助 | --help 正常退出并列出可选检查参数 |
+
+临时视频和图像由 TemporaryDirectory 清理。GUI 通过 Computer Use 观察并操作，不是无界面模拟，也不是学生本人手动验收。摄像头报告 FPS 是设备元数据，不能解释为实测性能或稳定采集率。
+
+实际发现并处理的问题：
+
+- 中文输入法会截获 C 等字母键；ROI 取消使用 Esc 验证成功。之后验证 Q/R 时先切英文输入。
+- pip show 的长许可证文本在本机 GBK 输出中触发 UnicodeEncodeError；本地会话及 IDE 配置启用 `PYTHONUTF8=1` 后，同一命令正常运行。文件编码仍应由代码显式指定。
+- f2py、fonttools 等辅助命令目录不在 PATH，项目不调用这些可执行文件，故没有扩大 PATH；pip 始终通过指定解释器调用。
+
+## 验证边界与第二台机器
+
+本机开发所需软件与基础设备接口已就绪。第二台 Windows、两位学生各自的解释器、真实手部短片跟踪、CSRT 尺度曲线、业务程序 Q/R/EOF、完整课程数据与评估尚未验证；不得将本记录写成项目整体验收完成。
+
+另一台机器需重新扫描自己的 base，安装 requirements.txt，再执行 API、编码、GUI/ROI、摄像头检查，记录准确 Python/Windows/包版本和证据。当前锁定版本只证明本机组合可用。
+
+依据：[OpenCV 桌面包与分发包互斥说明](https://pypi.org/project/opencv-contrib-python/)、[Python 用户包目录与 PYTHONUSERBASE](https://docs.python.org/3/library/site.html)、[VS Code Python 环境](https://code.visualstudio.com/docs/python/environments)。版本和检查结果以本机输出为证据。
+
+## M0 本机复验与人员环境交接（2026-11-14）
+
+开发人员：李磊（lilei）；本轮由 Codex 执行命令和整理证据，尚未记录李磊亲自验收。
+
+| 人员 | 解释器与本地配置 | 当前证据 |
+|---|---|---|
+| 李磊 | 现有 Miniconda base，CPython 3.14.10 x64；实际路径见被忽略的 .local/use-environment.ps1 及报告 executable 字段 | 本机 Windows API、GUI/ROI、摄像头和编码证据齐备 |
+| 徐文杰 | 尚未提供本人准确 Python 版本、位数及解释器来源/路径 | BLOCKED_EXTERNAL；不能以李磊本机记录代替 |
+
+本轮实际执行：
+
+```powershell
+. .\.local\use-environment.ps1
+& $ProjectPython -c "import sys, site; print(sys.executable); print(site.getusersitepackages())"
+& $ProjectPython -m pip check
+& $ProjectPython scripts/check_environment.py
+& $ProjectPython scripts/check_environment.py --codecs --plot --camera 0 --report .local/environment-m0-recheck.json
+```
+
+新报告时间为 `2026-11-14T12:35:09+08:00`，旧报告均保留。结果：pip check 无依赖冲突；KCF/CSRT 的 init 均返回 None、update 均成功且框有效；mp4v/MP4 与 MJPG/AVI 均写入并逐帧读回 12 帧（15 FPS）；绘图 PNG 可解码；摄像头 0 通过 MSMF 连读 5 帧，640×480，不显示、不保存。未安装、升级或移除任何包。GUI/ROI 未重复操作，沿用同日 `.local/environment-final.json` 的真实桌面验证，详见上表。
+
+基础配置与忽略规则证据为 `.local/m0-foundation-check.json`（12:35:40+08:00）：Python 从 roadmap 4.3 提取 JSON，与 kcf/csrt 配置逐项比较，各 12 字段一致；镜像为 false、宽度为偶数、共同预热覆盖窗口与确认时间；通过 importlib.metadata 核对三个锁定版本；用 `git check-ignore --no-index -q` 验证 11 个排除路径和 6 个应保留路径（探针路径不代表真实数据文件）。两份配置仍是开发默认值，没有实拍调参结论。
+
+检查当前及祖先目录均无 Git 元数据后执行 `git init -b main`。目前仅本地仓库，无远端、暂存或提交；未设置或改写 Git 作者身份。`.gitignore` 已覆盖环境、缓存、数据、结果、交付包，并额外排除散落的 MP4/AVI/MOV/MKV/WMV（含大小写）视频。`git status --short --untracked-files=all` 中未出现本地环境证据或个人数据。
+
+交接要求：徐文杰提供本人实际 base 解释器版本/位数及 Windows 环境记录；机器绝对路径仅放本地证据。第二台 Windows 按本文命令另存报告，完整复验归入 M6.2。本机验证完成不等于两台机器兼容或两位学生均已人工验收。
