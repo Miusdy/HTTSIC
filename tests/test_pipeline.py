@@ -80,7 +80,7 @@ class PipelineTests(unittest.TestCase):
                     self.assertEqual(json.load(stream), json.loads(json.dumps(report)))
 
     def test_cli_subprocess_and_mjpg_output(self):
-        config = main.load_io_config("kcf")
+        config = main.load_config("kcf")
         config.update(video_codec="MJPG", video_extension=".avi")
         config_path = self.root / "IO config.json"
         config_path.write_text(json.dumps(config), encoding="utf-8")
@@ -173,12 +173,12 @@ class PipelineTests(unittest.TestCase):
         for roi in ((-1, 0, 20, 20), (0, 0, 0, 20), (620, 0, 30, 30)):
             with self.assertRaises(ValueError):
                 validate_roi(roi, (480, 640, 3))
-        config = main.load_io_config("kcf")
+        config = main.load_config("kcf")
         config["mirror"] = True
         path = self.root / "mirrored.json"
         path.write_text(json.dumps(config), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "mirror=false"):
-            main.load_io_config("kcf", path)
+            main.load_config("kcf", path)
 
     def test_resize_proportional_height_with_even_padding(self):
         frame = np.zeros((301, 640, 3), dtype=np.uint8)

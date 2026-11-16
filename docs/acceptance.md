@@ -1,6 +1,6 @@
 # 功能与实机验收记录
 
-日期：2026-11-16（Asia/Shanghai）。开发人员：李磊（lilei）。本轮由 Codex 执行，未记录学生本人验收。范围为 M1 最小跟踪闭环；所有素材均为 synthetic，没有使用真实手部视频或生成课程实验结果。
+日期：2026-11-16（Asia/Shanghai）。开发人员：李磊（lilei）。验证由 Codex 执行，未记录学生本人验收。以下保留 M1 最小跟踪闭环证据，M2.1 动作核心与配置验收见文末；所有素材及数值样例均为 synthetic，没有使用真实手部视频或生成课程实验结果。
 
 ## 实现与输出边界
 
@@ -10,7 +10,7 @@
 - 画面只绘制 M1 框与诊断文字 INIT/TRACKING/LOST；复制后绘制，原帧交给 tracker。TRACKING 只表示 API 成功且框有效，不表示定位正确；没有 LEFT/RIGHT 等动作标签。
 - raw_boxes.csv 为 UTF-8 BOM，包含 frame_idx、timestamp_s、tracker_ok、bbox_valid、x/y/w/h、area；首帧 tracker_ok 留空，失败观测的框与面积留空。bbox_valid 独立记录框几何有效性，不能用它代替 tracker_ok。
 - tracked.mp4（配置 MJPG/.avi 时为 tracked.avi）一处理帧写一帧，正常 EOF/Q 后关闭再逐帧读回核对数量、尺寸和 FPS。m1_run.json 记录参数、ROI、计数和结束状态；视频 Q 为 interrupted/quit，首次取消为 interrupted/roi_cancelled，输入/writer 等失败为 failed，键盘中断为 interrupted。
-- 以上是 M1 诊断输出，不能交给正式 evaluate。M2 的 MotionJudge、控件和 R 重选、M3 的完整 run.json/predictions.csv/events.csv 仍待实现；当前 --eval 明确报错。没有接管 X 的 overlay/widgets/plots。
+- 以上是 M1 诊断输出，不能交给正式 evaluate。M2.1 的 MotionJudge 后续已实现并独立验证，见文末；主循环中的动作/控件/R 接入与 M3 的完整 run.json/predictions.csv/events.csv 仍待实现，当前 --eval 明确报错。没有接管 X 的 overlay/widgets/plots。
 
 ## 已执行的软件验证
 
@@ -64,7 +64,8 @@
 | M1.2 真实横移/远近短片 | BLOCKED_EXTERNAL | 用户明确没有短片；待李磊提供本人素材用于共享框架验证，不生成徐文杰个人成果 |
 | M1.3 synthetic 读写闭环 | DONE | 两种 task、CSV/视频数量和时间戳已有证据 |
 | 第二台 Windows / 徐文杰设备 | BLOCKED_EXTERNAL | 用户报告摄像头不可用、暂未调整；准确解释器信息仍待提供 |
-| M2 R、动作与控件集成 | TODO | 后续实现，X 的 widgets/overlay 待交接 |
+| M2.1 动作核心与配置 | DONE | 提交复核共 19 项新增测试及 15 项既有回归通过，见文末 |
+| M2.3/M2.4 R、动作与控件集成 | BLOCKED_EXTERNAL | X 的 widgets/overlay 与真实短片待交接；本轮未实现 R 或控件调用 |
 
 已有摄像头时可从项目根目录启动（会保存诊断视频，输出目录必须新建或为空）：
 
@@ -76,3 +77,25 @@
 首帧拖拽 ROI 后 Enter，Esc 可取消；跟踪时切英文后按 Q 退出。该命令是待现场验收入口，本轮未将其记为已执行。获得真实短片后，用 --video 替代 --camera；自动回放再加 --no-display 和实际 ROI 四个整数。raw_boxes.csv 的横向中心 `(x+w/2)` 与面积 `w*h` 可供 M1.2 检查原始框曲线，面积不代表厘米距离。
 
 已知 I/O 限制：OpenCV read=false 在没有可信帧数元数据时不能可靠区分解码失败与 EOF；当前有总帧数时拒绝提前结束，缺失时按后端结束信号收尾。因此 M1 诊断输出不作正式完整性证明，M3/M5 还需按正式帧契约验收。
+
+## M2.1 动作核心与配置验收（2026-11-16）
+
+开发人员：李磊（lilei）。Codex 编写、复核并执行自动验证；未记录学生本人验收。所有新增动作样例均为 synthetic 数值序列，不是人工真值或实拍实验。
+
+开发阶段执行 `-m unittest discover -s tests -v`：33 项通过，其中 tests/test_motion.py 为 18 项（含子用例），原 tests/test_pipeline.py 为 15 项。开发日志 `.local/m21-20261116-114226/unittest.txt`；环境、pip check、main.py --help 与完整命令输出见同目录 verification.txt、environment.json，均成功。没有重复 GUI/摄像头实测或修改依赖。
+
+提交复核补充第 19 项动作/配置测试，覆盖两类默认十进制阈值的正负方向及内外边界：修复前 3 个等阈值子用例失败，修复后全量 34 项通过。特征绝对值与阈值比较使用 1e-12 的绝对舍入容差，避免 0.020000000000000018、0.08000000000000007 等浮点残差触发动作；返回特征不做舍入，偏离阈值 1e-8 的有效变化仍正常分类。最新证据 `.local/m21-precommit-20261116-114547/unittest.txt`；同目录 environment.json、verification.txt 记录环境/CLI 复核，均通过。
+
+| 验证内容 | 实际结果 |
+|---|---|
+| 特征与阈值 | KCF 使用归一化中心窗口差；CSRT 使用窗口面积比；正负/静止/等于阈值、框宽影响中心与同面积异形框均通过 |
+| EMA 与时间参考 | 对原始中心/面积先平滑；不规则时间取窗口边界前最近样本；长序列裁剪历史；长间隔使用最近可用旧样本 |
+| 预热与确认 | 首帧及不足窗口 UNKNOWN；首次 ready 从 STILL 开始，confirm_s=0 当帧生效；短反向打断确认计时，持续反向及停止正常确认 |
+| 重置与恢复 | reset 清空 EMA/历史/候选计时/已确认状态；None、零/负尺寸、NaN/Inf 框返回 LOST；恢复后重新 UNKNOWN，旧方向不残留 |
+| CSRT 滑动面积 | 增大后固定面积可回 STILL，不永久比较初始面积 |
+| 配置与入口 | 两份默认配置、显式空格路径、两种编码组合通过；缺项、多项、错误类型、非有限值、非法范围、预热不足均拒绝；错误配置不打开输入、不创建输出目录 |
+| 既有闭环 | 原 15 项测试继续通过，包含真实 KCF/CSRT API、两种编码及 synthetic CSV/视频帧数一致性；不表示动作已接入该闭环 |
+
+配置约束：resize_width 为不小于 2 的偶整数，mirror 必须 false；window_s、eval_warmup_s、两种阈值、两种速度均为正的有限数，0＜ema_alpha≤1，confirm_s≥0；数字字段不接受布尔值或字符串。eval_warmup_s≥window_s＋confirm_s；默认 0.3＋0.1 与 0.4 的浮点舍入不误拒绝。时间比较仅吸收 1e-12 秒的浮点舍入误差。
+
+M2.3 调用交接：`MotionJudge(task, config).update(bbox, timestamp_s, frame_width)` 返回 state/feature/ready；首帧必须播种历史。tracker API 失败时传 None（即使返回了看似有效的框），或调用 reset 并由主循环输出 LOST；不能把 API 成功等同定位正确。时间戳非负且同一历史内不倒退，reset 后可开始新时间序列。R 成功/取消都需重置判断历史及控制 dt，控件冻结、控件值保留和 ROI 暂停时间排除由后续主循环集成负责。baseline 配置覆盖、正式输出和实拍效果均未在本轮实现或验收。

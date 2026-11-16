@@ -1,6 +1,6 @@
 # 开发进度
 
-更新：2026-11-16（Asia/Shanghai）。开发人员：李磊（lilei）。本轮按用户“接着做 M1 李磊需要做的内容”授权，完成 M1.1、M1.3 的软件实现和本机验证；用户明确暂时没有短片，M1.2 保持 BLOCKED_EXTERNAL。徐文杰摄像头设备不可用、暂未调整，不阻塞本机 M1 开发。AI 实际辅助见 docs/contributions.md。
+更新：2026-11-16（Asia/Shanghai）。开发人员：李磊（lilei）。本轮按用户“按照计划做完 M2.1 李磊部分”授权，完成两种 MotionJudge、完整配置校验与自动测试。M1.1、M1.3 已完成；真实短片仍缺，M1.2 保持 BLOCKED_EXTERNAL。徐文杰设备与组件缺件只影响对应验收，不阻塞独立核心开发。AI 实际辅助见 docs/contributions.md。
 
 下表保留全项目进度便于交接，不表示本工作线负责全部任务。当前执行范围为 `[L]`、`[P:李磊]` 和联合任务中的李磊部分；徐文杰组件作为协作依赖跟踪。
 
@@ -15,18 +15,23 @@
 | M1.1 | DONE | 李磊 | main.py、tracking.py、video_io.py：CLI、输入/缩放/时间戳、两种 tracker、ROI、框显示、Q/关闭退出、释放资源 | 15 项 unittest；原生 Windows ROI 确认/取消、KCF/CSRT 框显示与 Q 退出；docs/acceptance.md | 本轮摄像头业务路径为模拟测试，真实手部效果归 M1.2；M1 最小框绘制不接管 X 的 overlay |
 | M1.2 | BLOCKED_EXTERNAL | 李磊 | raw_boxes.csv 已支持原始 x/y/w/h/area 时序记录 | 用户于 2026-11-16 明确暂时没有短片 | 待真实横移、远近短片；未验证手部跟随效果或 CSRT 真实尺度曲线，synthetic 不能替代 |
 | M1.3 | DONE | 李磊 | --no-display、合成生成逻辑、tests/test_pipeline.py、CSV/视频读回验证 | 两种真实 tracker 各处理 12 帧，CSV/解码帧数一致；mp4v/MP4 和 MJPG/AVI、空格路径通过；.local/m1-20261116/unittest.txt | 仅软件验证，不产生课程实验或个人真值 |
-| M2.1–M2.4 | TODO | 李磊/徐文杰 | — | — | 判断、控件及集成未开始 |
+| M2.1 | DONE | 李磊 | motion.py；main.load_config 完整字段校验；tests/test_motion.py | 19 项新增测试＋15 项 M1 回归，共 34 项通过；.local/m21-precommit-20261116-114547/unittest.txt | 仅动作核心与配置；已修复默认阈值浮点边界；未接入主循环，不代表手部效果或控件联调通过 |
+| M2.2 | TODO | 徐文杰 | — | — | widgets/overlay 与 test_widgets 待本人开发 |
+| M2.3 | BLOCKED_EXTERNAL | 李磊 | 接口已由 roadmap 4.1 固定 | docs/acceptance.md 的 M2.1 交接约定 | 缺 X 的 widgets/overlay；R/取消/控件接入未实现，本轮不接管组件 |
+| M2.4 | BLOCKED_EXTERNAL | 李磊/徐文杰 | motion 单元测试部分已通过 | 34 项自动测试日志；不含 widget 测试 | 待控件组件与两种任务真实短片，再完成联合回归 |
 | M3.1–M3.3 | TODO | 李磊 | — | — | 结果保存未开始 |
 | M4.1–M4.3 | TODO | 徐文杰/李磊/各自 | — | — | 采集清洗工具及个人数据未开始 |
 | M5.1–M5.4 | TODO | 李磊/徐文杰/各自 | — | — | 评估、绘图、正式实验未开始 |
 | M6.1–M6.4 | TODO | 李磊/徐文杰/各自 | — | — | 整体验收和交付未开始 |
 
-M0 尚不整体标为 DONE，但李磊负责的 M0 开发与本机环境工作已完成。M0 当轮未创建业务测试；本轮 M1 新增 15 项测试，未创建课程数据、人工标注或实验指标。未修改 roadmap、原开发文档或徐文杰主责组件。M0 首次提交为 eb4c40f；用户随后授权复核并提交 M1，本次本地提交信息以 Git 历史为准，未推送远端。
+M0 尚不整体标为 DONE，但李磊负责的 M0 开发与本机环境工作已完成。M0 当轮未创建业务测试；M1 新增 15 项测试，M2.1 含提交复核共新增 19 项。未创建课程数据、人工标注或实验指标，未修改 roadmap、原开发文档或徐文杰主责组件。M0 提交为 eb4c40f，M1 提交为 e097e69。用户随后授权验证 M2.1 并提交本地 Git，本次提交信息以 Git 历史为准，未推送远端。
 
-配置说明：两份 JSON 仍保留 roadmap 4.3 的完整公共字段，初始值相同，由 CLI --task 选择。M1 仅加载并校验 resize_width/mirror/编码组合；动作参数校验与 baseline 覆盖留待后续，未进行实拍调参。
+配置说明：两份 JSON 保留 roadmap 4.3 的 12 个公共字段与默认值，由 CLI --task 选择。M2.1 将 load_io_config 更名为 load_config，校验完整字段、数值类型/范围、编码组合，以及 eval_warmup_s 至少覆盖 window_s＋confirm_s。baseline 覆盖与 --variant 留待后续实验入口，未进行实拍调参。
 
-M1 输出为 raw_boxes.csv、tracked.mp4（或 .avi）和 m1_run.json，明确属于原始跟踪诊断；未生成 M3 的 predictions.csv/run.json/events.csv，也不能用于正式评估。画面 INIT/TRACKING/LOST 是 M1 诊断文字，不是动作分类；--eval 明确拒绝，R/动作历史/控件/完整 overlay 留在 M2。CSV 与视频保存是 M1 读写闭环所需的最小实现，不将 M3 标为完成。
+当前主循环仍输出 raw_boxes.csv、tracked.mp4（或 .avi）和 m1_run.json，明确属于原始跟踪诊断；未生成 M3 的 predictions.csv/run.json/events.csv，也不能用于正式评估。画面 INIT/TRACKING/LOST 是 M1 诊断文字，不是动作分类；--eval 明确拒绝。MotionJudge 已可独立调用，主循环中的 R/动作历史/控件/完整 overlay 接入留待 M2.3。CSV 与视频保存是 M1 读写闭环所需的最小实现，不将 M3 标为完成。
 
-下一可执行任务：另行推进 M2.1 的 MotionJudge 与完整配置校验；真实短片提供后补 M1.2。X 的 widgets/overlay 尚缺，固定接口以 roadmap 4.1 为准，后续 M2.3 联调需交接，不由本工作线代做。第二台设备问题只影响对应验收项。
+后续任务：X 的 widgets/overlay 到位后推进 M2.3/M2.4；真实短片提供后补 M1.2。等待期间可在另行授权后推进 M3 独立的结果保存模块，不把缺组件的完整闭环记为完成。固定接口以 roadmap 4.1 为准，交接细节见 docs/acceptance.md；第二台设备问题只影响对应验收项。
 
 提交前复核（2026-11-16）：对照 M1 任务和数据边界检查实现，未发现阻塞软件提交的问题；重新执行 pip check、环境默认 API 检查、15 项 unittest 和 --help，全部通过。证据另存 `.local/m1-precommit-environment-20261116.json` 与 `.local/m1-precommit-tests-20261116.txt`。保留先前原生 GUI 证据，未重做 GUI 或声称实拍验收完成。
+
+M2.1 提交前复核（2026-11-16）：补充默认 ±0.02/±0.08 阈值测试，实际复现浮点舍入导致 3 个等阈值子用例误判运动；比较时吸收 1e-12 的绝对舍入误差，保留原始特征值，阈值两侧 1e-8 的子用例仍能区分。修复后全量 34 项测试、pip check、默认环境检查与 --help 均通过。证据另存 `.local/m21-precommit-20261116-114547/`，不覆盖开发阶段日志。M2.1 范围已具备提交条件；组件集成、真实手部与第二台 Windows 的待验收边界不变。

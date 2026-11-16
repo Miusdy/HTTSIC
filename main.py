@@ -5,11 +5,13 @@ from contextlib import ExitStack
 import csv
 from datetime import datetime, timezone
 import json
+import math
 from pathlib import Path
 import sys
 
 import cv2
 
+from motion import validate_motion_config
 from tracking import TrackingError, bbox_valid, initialize_tracker, validate_roi
 from video_io import VideoIOError, VideoSource, open_writer, positive_fps, resize_frame, verify_video
 
@@ -21,7 +23,7 @@ RAW_FIELDS = ("frame_idx", "timestamp_s", "tracker_ok", "bbox_valid", "x", "y", 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=(
         "M1 KCF/CSRT tracking: raw_boxes.csv, tracked video and m1_run.json. "
-        "Motion/control and formal evaluation outputs are not implemented in M1."))
+        "Motion/control integration and formal evaluation outputs are pending M2/M3."))
     parser.add_argument("--task", choices=("kcf", "csrt"), required=True)
     parser.add_argument("--student", choices=("lilei", "xuwenjie"), required=True)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -49,13 +51,21 @@ def parse_args(argv=None):
     return args
 
 
-def load_io_config(task, path=None):
-    """M1 validates only I/O settings; motion configuration belongs to M2."""
+def load_config(task, path=None):
+    """Load the complete roadmap configuration before opening inputs or outputs."""
+    if task not in ("kcf", "csrt"):
+        raise ValueError(f"Unknown task: {task}")
     path = path or Path(__file__).resolve().parent / "config" / f"{task}.json"
-    with path.open(encoding="utf-8") as stream:
+    with Path(path).open(encoding="utf-8") as stream:
         config = json.load(stream)
     if not isinstance(config, dict):
         raise ValueError("Configuration must be a JSON object")
+    expected = {"resize_width", "mirror", "window_s", "ema_alpha", "confirm_s",
+                "eval_warmup_s", "dx_threshold", "area_ratio_threshold",
+                "slider_speed", "radius_speed", "video_codec", "video_extension"}
+    missing, unknown = expected - config.keys(), config.keys() - expected
+    if missing or unknown:
+        raise ValueError(f"Invalid configuration fields: missing={sorted(missing)}, unknown={sorted(unknown)}")
     if config.get("mirror") is not False:
         raise ValueError("Only mirror=false is supported")
     width = config.get("resize_width")
@@ -64,11 +74,16 @@ def load_io_config(task, path=None):
     if (config.get("video_codec"), config.get("video_extension")) not in (
             ("mp4v", ".mp4"), ("MJPG", ".avi")):
         raise ValueError("Use video_codec/video_extension mp4v/.mp4 or MJPG/.avi")
+    validate_motion_config(config)
+    for name in ("slider_speed", "radius_speed"):
+        value = config[name]
+        if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be a finite positive number (not a boolean)")
     return config
 
 
 def run(args):
-    config = load_io_config(args.task, args.config)
+    config = load_config(args.task, args.config)
     output = args.out
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError(f"Output must be a new or empty directory: {output}")

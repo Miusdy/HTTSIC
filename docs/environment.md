@@ -134,3 +134,9 @@ code --list-extensions --show-versions
 用户本轮说明：**徐文杰摄像头设备不可用，暂时没做调整**。本人准确解释器信息仍未提供；没有推断设备故障原因或代替本人验收，也没有尝试修改第二台设备。M0-PAIR 保持 BLOCKED_EXTERNAL，本机软件开发继续。
 
 M1 业务窗口已通过 Computer Use 在 Windows 上用 synthetic 视频实际检查 ROI 确认/取消、两种 tracker 框显示及 Q 退出。GUI 日志见 `.local/m1-20261116/` 和 `docs/acceptance.md`。中文输入法再次截获 q，切换英文后释放该键并退出；后续使用快捷键应先切英文。新业务程序未进行真实摄像头/手部试验，原 M0 的五帧摄像头探测不能替代此验收。
+
+## M2.1 环境复核（2026-11-16）
+
+开发人员：李磊（lilei）。Codex 点源现有本机配置，核对解释器及 user site，运行 pip check 和默认环境检查；仍为 CPython 3.14.10 x64、唯一桌面 contrib 4.14.0.94、NumPy 2.5.4、matplotlib 3.11.2，无依赖冲突，KCF/CSRT synthetic init/update 均通过。证据另存 `.local/m21-20261116-114226/environment.json` 与 `verification.txt`，未覆盖旧报告。没有安装/升级包、修改环境、打开摄像头或重复 GUI 验收；第二台机器状态未新增证据。
+
+同日 M2.1 提交前再次复核上述环境与 pip check，结果一致；新报告为 `.local/m21-precommit-20261116-114547/environment.json`，命令日志为同目录 verification.txt。未改变环境或扩大实机验收结论。
