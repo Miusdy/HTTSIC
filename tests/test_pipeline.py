@@ -91,7 +91,7 @@ class PipelineTests(unittest.TestCase):
             capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["decoded_output_frames"], 12)
-        self.assertTrue((self.root / "cli output" / "tracked.avi").exists())
+        self.assertTrue((self.root / "cli output" / "annotated.avi").exists())
 
     def test_lost_invalid_boxes_and_recovery_keep_all_frames(self):
         tracker = Mock()
@@ -162,7 +162,9 @@ class PipelineTests(unittest.TestCase):
         cases = [[], ["--video", "a", "--camera", "0"], ["--camera", "0", "--no-display"],
                  ["--video", "a", "--no-display"], ["--camera", "-1"],
                  ["--video", "a", "--fps", "nan"], ["--camera", "0", "--fps", "15"],
-                 ["--video", "a", "--camera-backend", "auto"], ["--video", "a", "--eval"]]
+                 ["--video", "a", "--camera-backend", "auto"],
+                 # --eval 是合法参数，但只对 video 生效，且必须匹配 student -> task。
+                 ["--camera", "0", "--eval"], ["--video", "a", "--student", "xuwenjie", "--eval"]]
         for extra in cases:
             with self.subTest(extra=extra), redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as raised:
@@ -231,7 +233,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(report["status"], "interrupted")
         self.assertEqual(report["stop_reason"], "keyboard_interrupt")
         self.assertEqual(report["processed_frames"], 1)
-        capture = cv2.VideoCapture(str(self.root / "output/tracked.mp4"))
+        capture = cv2.VideoCapture(str(self.root / "output/annotated.mp4"))
         try:
             self.assertTrue(capture.read()[0])
             self.assertFalse(capture.read()[0])

@@ -1,6 +1,6 @@
 # 功能与实机验收记录
 
-日期：2026-11-16（Asia/Shanghai）。开发人员：李磊（lilei）。验证由 Codex 执行，未记录学生本人验收。以下保留 M1 最小跟踪闭环证据，M2.1 动作核心与配置验收见文末；所有素材及数值样例均为 synthetic，没有使用真实手部视频或生成课程实验结果。
+日期：2026-11-16（Asia/Shanghai）。本文档记录李磊（lilei）与徐文杰（xuwenjie）两个工作线的验收证据；各节“开发人员”字段按该阶段实际归属标注，自 2026-11-16 起的 M1 结果契约补全由徐文杰操作。验证由 Codex 执行，未记录本人验收。以下保留 M1 最小跟踪闭环证据，M2.1 动作核心与配置验收见文末；所有素材及数值样例均为 synthetic，没有使用真实手部视频或生成课程实验结果。
 
 ## 实现与输出边界
 
@@ -99,3 +99,22 @@
 配置约束：resize_width 为不小于 2 的偶整数，mirror 必须 false；window_s、eval_warmup_s、两种阈值、两种速度均为正的有限数，0＜ema_alpha≤1，confirm_s≥0；数字字段不接受布尔值或字符串。eval_warmup_s≥window_s＋confirm_s；默认 0.3＋0.1 与 0.4 的浮点舍入不误拒绝。时间比较仅吸收 1e-12 秒的浮点舍入误差。
 
 M2.3 调用交接：`MotionJudge(task, config).update(bbox, timestamp_s, frame_width)` 返回 state/feature/ready；首帧必须播种历史。tracker API 失败时传 None（即使返回了看似有效的框），或调用 reset 并由主循环输出 LOST；不能把 API 成功等同定位正确。时间戳非负且同一历史内不倒退，reset 后可开始新时间序列。R 成功/取消都需重置判断历史及控制 dt，控件冻结、控件值保留和 ROI 暂停时间排除由后续主循环集成负责。baseline 配置覆盖、正式输出和实拍效果均未在本轮实现或验收。
+
+## M1 结果契约补全（2026-11-16，协作完善）
+
+以上游 `234685f` 为基线补齐 roadmap 4.2/4.5，不改动上游 motion/tracking/video_io 的实现。本节记录的是**协作性完善**的验证结果，不构成对上游原创实现的主责主张；上游 `e097e69`/`234685f` 两条提交署名 `[李磊]`，属李磊主责实现。李磊主责的 `main.py`/`motion.py`/`tracking.py`/`video_io.py`/`result_io.py` 归属不因本项完善而改变。
+
+| 验证内容 | 实际结果 |
+|---|---|
+| 上游回归 | `234685f` 原有 34 项测试原样保留并全部通过；未删除或弱化任何上游用例 |
+| 输出产物 | predictions.csv（12 列）、events.csv（零事件仅表头）、run.json、annotated.mp4；raw_boxes.csv 与 m1_run.json 并存 |
+| 首帧语义 | tracker_ok 留空、bbox_valid=1、坐标等于初始 ROI、state=UNKNOWN、feature 与 processing_ms 留空 |
+| 无效观测 | 跟踪器返回 False 时即使框数值合法也不落坐标（与上游一致）；predictions 中 state=LOST、feature 空 |
+| 编码与数值 | CSV 用 utf-8-sig；JSON `allow_nan=False`，NaN/Inf 一律转 null，不产生非法 JSON |
+| 目录冲突 | 既有非空目录抛 ValueError 且不改动内容；ResultError 继承 ValueError 以沿用上游契约 |
+| 变体 | baseline 仅覆盖 ema_alpha=1.0、confirm_s=0.0，其余字段与 improved 相同，覆盖后仍通过 validate_motion_config |
+| 重选框 | R 成功写 reset 事件并重建跟踪器；取消写 reset_cancelled、保留旧跟踪器；--eval 下 R 被禁用 |
+| 端到端 | 30 帧合成短片：KCF 22 RIGHT／2 STILL／6 UNKNOWN；CSRT 9 APPROACH／15 STILL／6 UNKNOWN |
+| 未覆盖 | 控件联调、control_value 取值、真实手部效果、混淆矩阵与特征曲线指标 |
+
+still 待补：X 的 widgets/overlay 接入后，control_value 列与 R 打断时的控件冻结行为需联合回归；M2.4 的联合验收依赖真实短片。

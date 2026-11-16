@@ -1,12 +1,23 @@
 # 开发身份与实际贡献记录
 
+## 工作线归属说明（2026-11-16）
+
+本仓库由李磊（`lilei`）与徐文杰（`xuwenjie`）共同完成。自 2026-11-16 起，本工作线由 **徐文杰** 操作；此前按仓库既有约定沿用"李磊"署名，现按实际操作者记录。
+
+模块主责不因操作者变化而改变：
+
+- 李磊主责：整体框架、环境与配置、`main.py`、`tracking.py`、`motion.py`、`video_io.py`、`result_io.py`、`prepare_data.py`、`evaluate.py`、两种任务配置、核心测试。
+- 徐文杰主责：`widgets.py`、`overlay.py`、`plots.py`、`record.py`、`scripts/check_environment.py`、`tests/test_widgets.py`、README、采集指南及模板，以及 CSRT 个人数据采集、调参、正式实验与报告。
+- 对李磊主责模块的补齐一律记为"协作完善"，不主张主责；对上游 `e097e69`/`234685f` 已有实现的原创权同样不主张。
+- 更早的历史条目保留原文字，不改写他人记录。
+
 ## 当前工作线
 
-- 开发人员：李磊（lilei），由用户本人明确确认。
-- 执行范围：roadmap 的李磊任务及李磊个人实验；包含共享框架中的 KCF/CSRT 接入与两类判断核心。
-- AI 辅助：Codex；逐次记录实际参与内容，不等同于学生独立编写或人工验收。
-- 徐文杰的组件和个人实验保持原有责任归属，本工作线只记录依赖、接口与联调结果。
-- 每次代码提交的标题、正文和交付说明按 AGENTS.md 标明开发人员；Git 身份使用真实姓名及邮箱。
+- 开发人员：徐文杰（xuwenjie），本工作线自 2026-11-16 起由其操作。
+- 执行范围：roadmap 的 `[P:徐文杰]` 任务及徐文杰个人实验；对李磊主责框架模块只做协作性补齐，记为协作完善。
+- AI 辅助：Codex；逐次记录实际参与内容，不等同于本人独立编写或人工验收。
+- 李磊的组件和个人实验保持原有责任归属，本工作线只记录依赖、接口与联调结果。
+- 每次代码提交的标题、正文和交付说明按 AGENTS.md 标明实际开发人员；Git 身份使用真实配置，不冒用对方身份。
 
 ## 已发生的工作
 
@@ -17,6 +28,8 @@
 | 2026-11-14 M0.1 / M0.3 | 李磊（lilei） | 用户授权暂无数据集条件下完成本人 M0；Codex 新建两份任务默认 JSON、补充视频忽略规则、初始化本地 Git main、复验依赖/API/编码/绘图/摄像头、核对配置及忽略规则、更新进度/环境/贡献和 AGENTS 中仓库现状；保留原环境脚本及既有 GUI/ROI 证据 | 自动检查通过；证据为 .local/environment-m0-recheck.json、.local/m0-foundation-check.json 及先前原生 GUI 报告；李磊本人阅读/验收未记录，徐文杰解释器信息待提供 | 未提交、未暂存、未关联远端；未配置或伪造作者身份 |
 
 `scripts/check_environment.py` 的 roadmap 主责仍为徐文杰；该文件是身份范围明确前，为用户已授权的环境准备实际生成的工具。保留此事实，不算作徐文杰本人已开发或验收，也不更改规划归属。
+
+**两条历史线的归属差异（2026-11-16 核实）**：本地 `main` 中该文件由 `c4eaa4f`（署名 `[徐文杰]`）引入；而上游 `Miusdy/HTTSIC` 的 `234685f` 历史中，同一文件挂在 `eb4c40f`（署名 `[李磊]`）之下。两条线无共同祖先，属各自独立的提交历史。**上游把徐文杰主责文件并入 `[李磊]` 署名提交，不改变该文件的主责归属**：`scripts/check_environment.py` 的规划主责与成果归属仍为徐文杰，本工作线只保留"曾由 AI 在身份明确前生成"这一事实，不据此主张开发权，也不追溯改写任何历史作者。
 
 ## M0 首次提交与发布准备（2026-11-14）
 
@@ -49,6 +62,20 @@ Codex 辅助：检查私有目标仓库与权限、核对已连接 GitHub 账号
 - Git：开发基线 e097e69；开发结束时未提交。用户随后授权验证完备性并提交本地 Git，仓库级姓名/邮箱及实际作者身份与既有已核验李磊身份一致；未变更身份配置或推送远端。本次提交可由 `git log --format=fuller -- motion.py` 查证。
 
 提交复核追加记录：Codex 按 M2.1 契约审查实现与测试，新增默认十进制阈值边界回归，实际复现 3 个子用例失败并修复舍入误判；测试总数为 34（动作/配置 19＋既有 15），全部通过。重新执行 pip check、默认环境检查及 --help，证据另存 `.local/m21-precommit-20261116-114547/`。额外 AI 辅助包括边界问题修复、验证、文档和提交范围检查及本地 Git 提交；没有将用户授权记为本人已实拍验收。
+
+## M1 结果契约补全（2026-11-16，协作完善，非主责）
+
+**归属澄清（重要）**：上游 `Miusdy/HTTSIC` 的 `e097e69`（M1）与 `234685f`（M2.1）两条提交署名 `[李磊]`，属李磊主责实现。本轮工作是在这两条已有实现之上做协作性完善（补缺、对齐 roadmap 契约），**不据此对 `main.py`、`motion.py`、`tracking.py`、`video_io.py` 的原创实现主张主责**，也不把 M3.1–M3.3、M2.3 记为主责完成的里程碑。
+
+开发人员：徐文杰（xuwenjie）。用户判定上游 M1 不完善，授权在本地补全上游。以上游 `234685f` 为基线，未覆盖其 motion/tracking/video_io 实现。
+
+- 任务/模块：**协作完善**（非主责）。新增 result_io.py、synthetic.py、tests/test_results.py；扩展 main.py 以补齐 roadmap 4.5 的结果契约。这些均为 roadmap 中李磊主责的框架模块，本项只做补齐，主责归属不变。
+- 本人主责范围：`widgets.py`、`overlay.py`、`plots.py`、`record.py`、`scripts/check_environment.py`、`tests/test_widgets.py`、README、采集指南及模板，以及 CSRT 个人数据与正式实验，本项尚未开始；`control_value` 列按此边界留空。
+- 实际改动：predictions.csv／events.csv／run.json 三份 roadmap 4.5 契约产物；MotionJudge 接入主循环（首帧播种 UNKNOWN、无效框 reset→LOST）；`--variant baseline|improved`（baseline 仅覆盖 ema_alpha、confirm_s）；R 重选框与 reset/reset_cancelled 事件；`--eval` 由拒绝改为限定 video 与 student→task 配对。annotated 视频按 roadmap 4.5 命名，替换上游 M1 的 tracked。
+- AI 辅助：Codex 逐文件比对上游与本地两套实现，判定差异性质后确定“补缺而非覆盖”策略，编写三个模块与 16 项测试，执行全量回归与端到端实跑，整理文档。未启动多代理。
+- 验证：全量 50 项 unittest 通过（上游 34 项原样保留 + 新增 16 项）。端到端跑 30 帧合成短片，KCF 得 22 RIGHT／2 STILL／6 UNKNOWN，CSRT 得 9 APPROACH／15 STILL／6 UNKNOWN，与两跟踪器的动作语义设计一致。三处上游测试断言随契约调整：annotated 命名、--eval 语义、无效框不落坐标（此项按上游语义修正了本地实现）。
+- 人工验收：未记录本人阅读。全部素材为 synthetic，无个人课程数据、无手部效果结论、无指标统计。
+- Git：基线 234685f，分支 codex/m1-complete-results，本轮提交后可由 `git log --format=fuller -- result_io.py` 查证。该提交的性质是协作完善，不改写上游历史作者，不追溯声称上游实现由本人完成。
 
 ## 后续记录要求
 
