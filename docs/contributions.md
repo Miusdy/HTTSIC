@@ -24,6 +24,19 @@
 
 Codex 辅助：检查私有目标仓库与权限、核对已连接 GitHub 账号的邮箱，仅配置仓库级 Git 身份、关联 origin、修正 AGENTS 文档路径、整理提交、执行验证与推送。提交前再次运行 pip check、环境默认 API 检查并核对配置、暂存文件与忽略规则；没有新增业务测试或学生本人验收。当前提交标识可由 `git log --format=fuller -- docs/contributions.md` 查证，不预填哈希；远端发布成功与否以实际推送结果为准。
 
+## M1 最小跟踪闭环（2026-11-16）
+
+开发人员：李磊（lilei）。用户授权继续 M1 中李磊的任务，并确认暂时没有短片；用户另提供徐文杰摄像头不可用、暂未调整的外部情况。
+
+- 任务/模块：M1.1、M1.3；M1.2 的框记录准备。新增 main.py、tracking.py、video_io.py、tests/test_pipeline.py；维护进度、环境、验收及本贡献记录。两个 tracker 的框架接入均属李磊，不算徐文杰个人 CSRT 成果。
+- 实际实现：互斥输入 CLI、ROI、逐帧 tracker、保留比例的缩放、视频/摄像头时钟、最小框显示、Q/取消/异常释放、原始框 CSV、视频写出与逐帧读回；正式动作判断和 M3 输出未实现。
+- AI 辅助：Codex 阅读资料与已有状态，设计并编写上述代码和 15 项 unittest，执行环境复验、自动测试和原生 GUI 操作，整理证据与文档；没有启动多代理，未修改徐文杰主责组件。
+- 验证：`-m unittest discover -s tests -v` 共 15 项通过（.local/m1-20261116/unittest.txt）；`main.py --help` 正常；两种 tracker 的 synthetic EOF 闭环和两类编码通过；原生 ROI 确认/取消、KCF/CSRT 的 Q 提前退出及视频读回已记录。详见 docs/acceptance.md。
+- 人工验收：未记录李磊本人阅读/实测。无真实短片，因此 M1.2 为 BLOCKED_EXTERNAL；没有手部定位准确率、真实 CSRT 尺度变化或课程实验结论。
+- Git：M0 基线 eb4c40f；开发完成时为工作区修改，用户随后授权复核并提交。提交前检查仓库级姓名和邮箱与 M0 已核验身份一致，未更改身份或全局配置；本次本地提交可由 `git log --format=fuller -- main.py` 查证，未推送远端。
+
+提交复核：Codex 对照 M1 范围逐项阅读实现及测试，重新执行 pip check、默认环境检查、`main.py --help` 和 15 项 unittest，全部通过；日志另存 `.local/m1-precommit-environment-20261116.json`、`.local/m1-precommit-tests-20261116.txt`，没有覆盖开发阶段证据。本次额外 AI 辅助为代码复核、提交范围与忽略规则检查、记录更新和 Git 提交；未将用户授权提交记作用户已亲自完成实拍验收。
+
 ## 后续记录要求
 
 每次代码提交追加真实条目，包含开发人员、roadmap 任务 ID、文件/功能、AI 实际参与、执行过的验证、待人工验收项，以及提交后可查证的 commit 标识。不要预填不存在的提交哈希、实验结果或个人贡献。

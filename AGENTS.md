@@ -127,6 +127,6 @@ AI 辅助：<本次 Codex 实际参与内容；无则写无>
 & $ProjectPython -m unittest discover -s tests -v
 ```
 
-- 当前尚无业务测试，不把“发现 0 个测试”记为通过。真实手部短片、CSRT 尺度变化、R/Q/EOF 集成、第二台 Windows 与个人课程数据需后续单独验收。
+- M1 已有 tests/test_pipeline.py 的 15 项业务测试；不把“发现 0 个测试”记为通过。M1 synthetic Q/EOF 和原生 ROI 已验证，真实手部短片、CSRT 真实尺度变化、M2 的 R/控件集成、第二台 Windows 与个人课程数据仍需单独验收，证据见 docs/acceptance.md。
 - 实际主责遵循 roadmap；AI 辅助如实记录，不伪造两人的独立开发历史。不要自动启动多代理。
 - 个人视频、结果、交付包、环境与缓存不提交 Git。远端发布、推送、PR 以用户授权为准，文档中的仓库链接不构成发布授权。

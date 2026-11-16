@@ -126,3 +126,11 @@ code --list-extensions --show-versions
 检查当前及祖先目录均无 Git 元数据后执行 `git init -b main`。目前仅本地仓库，无远端、暂存或提交；未设置或改写 Git 作者身份。`.gitignore` 已覆盖环境、缓存、数据、结果、交付包，并额外排除散落的 MP4/AVI/MOV/MKV/WMV（含大小写）视频。`git status --short --untracked-files=all` 中未出现本地环境证据或个人数据。
 
 交接要求：徐文杰提供本人实际 base 解释器版本/位数及 Windows 环境记录；机器绝对路径仅放本地证据。第二台 Windows 按本文命令另存报告，完整复验归入 M6.2。本机验证完成不等于两台机器兼容或两位学生均已人工验收。
+
+## M1 环境复核与外部设备状态（2026-11-16）
+
+开发人员：李磊（lilei）。Codex 在本机点源 `.local/use-environment.ps1`，复核解释器/用户包路径，执行 `-m pip check` 与 `scripts/check_environment.py`。结果仍为 CPython 3.14.10 x64、唯一桌面 contrib 4.14.0.94、NumPy 2.5.4、matplotlib 3.11.2；pip check 无冲突，KCF/CSRT synthetic init/update 通过。未安装、升级、卸载依赖或改变环境设置。
+
+用户本轮说明：**徐文杰摄像头设备不可用，暂时没做调整**。本人准确解释器信息仍未提供；没有推断设备故障原因或代替本人验收，也没有尝试修改第二台设备。M0-PAIR 保持 BLOCKED_EXTERNAL，本机软件开发继续。
+
+M1 业务窗口已通过 Computer Use 在 Windows 上用 synthetic 视频实际检查 ROI 确认/取消、两种 tracker 框显示及 Q 退出。GUI 日志见 `.local/m1-20261116/` 和 `docs/acceptance.md`。中文输入法再次截获 q，切换英文后释放该键并退出；后续使用快捷键应先切英文。新业务程序未进行真实摄像头/手部试验，原 M0 的五帧摄像头探测不能替代此验收。
