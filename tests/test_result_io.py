@@ -219,6 +219,21 @@ class ResultIOTests(unittest.TestCase):
                     result.finish("interrupted", "quit")
             self.assertEqual(self.read_report(str(camera))["status"], "completed" if camera else "interrupted")
 
+    def test_missing_controls_only_allowed_in_explicit_diagnostic_profile(self):
+        metadata = self.metadata()
+        metadata.update(output_profile="motion_diagnostic", control_available=False)
+        with self.assertRaises(ValueError):
+            ResultWriter(self.root / "invalid", metadata)
+        metadata["evaluation_eligible"] = False
+        with ResultWriter(self.root / "out", metadata) as result:
+            result.open_video((64, 48), 10)
+            with self.assertRaisesRegex(ValueError, "unavailable control_value"):
+                result.write_frame(self.row(), self.frame)
+            result.write_frame(self.row(control_value=None), self.frame)
+            result.finish("completed", "eof")
+        self.assertEqual(self.read_csv("predictions.csv")[1][0]["control_value"], "")
+        self.assertFalse(self.read_report()["evaluation_eligible"])
+
 
 if __name__ == "__main__":
     unittest.main()

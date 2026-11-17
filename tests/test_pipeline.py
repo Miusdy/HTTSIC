@@ -1,4 +1,4 @@
-"""M1 software checks only: synthetic footage is not personal experiment data."""
+"""Pipeline software checks only: synthetic footage is not personal experiment data."""
 
 from contextlib import redirect_stderr
 import csv
@@ -53,7 +53,7 @@ class PipelineTests(unittest.TestCase):
             "--roi", *map(str, ROI), "--no-display", "--out", str(self.root / output), *extra])
 
     def rows(self, output="output"):
-        with (self.root / output / "raw_boxes.csv").open(encoding="utf-8-sig", newline="") as stream:
+        with (self.root / output / "predictions.csv").open(encoding="utf-8-sig", newline="") as stream:
             return list(csv.DictReader(stream))
 
     def test_two_real_trackers_csv_video_and_timestamps(self):
@@ -72,11 +72,25 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual([int(row["frame_idx"]) for row in rows], list(range(12)))
                 self.assertEqual(rows[0]["tracker_ok"], "")
                 self.assertEqual(rows[0]["bbox_valid"], "1")
-                self.assertEqual(float(rows[0]["area"]), 14400)
+                self.assertEqual(rows[0]["state"], "UNKNOWN")
+                self.assertEqual(rows[0]["processing_ms"], "")
+                self.assertTrue(all(row["control_value"] == "" for row in rows))
+                self.assertEqual(report["output_profile"], "motion_diagnostic")
+                self.assertFalse(report["evaluation_eligible"])
+                self.assertFalse(report["control_available"])
+                self.assertEqual(report["processing_scope"], "tracker_update_and_motion")
+                self.assertEqual(report["initial_roi"], list(ROI))
+                self.assertEqual(report["config"], main.load_config(task))
+                self.assertEqual(report["clean_id"], self.video.stem)
+                self.assertTrue(report["finished_at"])
+                self.assertIsNone(report["error_type"])
+                for name in ("python_version", "opencv_version", "numpy_version", "windows_version"):
+                    self.assertTrue(report[name])
+                self.assertEqual(float(rows[0]["w"]) * float(rows[0]["h"]), 14400)
                 for index, row in enumerate(rows):
                     self.assertAlmostEqual(float(row["timestamp_s"]), index / 15)
                 self.assertTrue(all(row["tracker_ok"] == "1" for row in rows[1:]))
-                with (args.out / "m1_run.json").open(encoding="utf-8") as stream:
+                with (args.out / "run.json").open(encoding="utf-8") as stream:
                     self.assertEqual(json.load(stream), json.loads(json.dumps(report)))
 
     def test_cli_subprocess_and_mjpg_output(self):
@@ -91,7 +105,7 @@ class PipelineTests(unittest.TestCase):
             capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["decoded_output_frames"], 12)
-        self.assertTrue((self.root / "cli output" / "tracked.avi").exists())
+        self.assertTrue((self.root / "cli output" / "annotated.avi").exists())
 
     def test_lost_invalid_boxes_and_recovery_keep_all_frames(self):
         tracker = Mock()
@@ -107,8 +121,9 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(rows[2]["tracker_ok"], "1")
         self.assertEqual(rows[2]["bbox_valid"], "0")
         for row in rows[1:4]:
-            self.assertTrue(all(row[key] == "" for key in ("x", "y", "w", "h", "area")))
+            self.assertTrue(all(row[key] == "" for key in ("x", "y", "w", "h", "feature")))
         self.assertEqual(rows[4]["x"], "180.0")
+        self.assertEqual([row["state"] for row in rows[1:5]], ["LOST", "LOST", "LOST", "UNKNOWN"])
 
     def test_output_conflict_preserves_existing_file(self):
         output = self.root / "output"
@@ -142,10 +157,19 @@ class PipelineTests(unittest.TestCase):
                         self.assertEqual(result["status"], "interrupted")
                         self.assertEqual(result["processed_frames"], 1 if action == "quit" else 0)
                         self.assertEqual(result["stop_reason"], "quit" if action == "quit" else "roi_cancelled")
+                        with (args.out / "events.csv").open(encoding="utf-8-sig", newline="") as stream:
+                            events = list(csv.DictReader(stream))
+                        self.assertEqual([event["event"] for event in events], ["quit"] if action == "quit" else [])
+                        if action == "cancel":
+                            self.assertIsNone(result["initial_roi"])
+                            self.assertFalse((args.out / "annotated.mp4").exists())
                 self.assertFalse(source.capture.isOpened())
                 if action == "bug":
-                    report = json.loads((args.out / "m1_run.json").read_text(encoding="utf-8"))
+                    report = json.loads((args.out / "run.json").read_text(encoding="utf-8"))
                     self.assertEqual(report["status"], "failed")
+                    self.assertEqual(report["error_type"], "TypeError")
+                    self.assertEqual(report["failure_phase"], "tracker_init")
+                    self.assertEqual(report["initial_roi"], list(ROI))
 
     def test_tracker_input_not_drawn_on(self):
         tracker = Mock()
@@ -203,20 +227,25 @@ class PipelineTests(unittest.TestCase):
         args.video = self.root / "missing.avi"
         with self.assertRaises(VideoIOError):
             main.run(args)
-        report = json.loads((args.out / "m1_run.json").read_text(encoding="utf-8"))
+        report = json.loads((args.out / "run.json").read_text(encoding="utf-8"))
         self.assertEqual(report["status"], "failed")
         self.assertEqual(report["processed_frames"], 0)
+        self.assertEqual(report["failure_phase"], "input_open")
+        self.assertEqual(report["error_type"], "VideoIOError")
+        self.assertIsNone(report["initial_roi"])
 
     def test_writer_failure_releases_input_and_records_failure(self):
         source = VideoSource(video=self.video)
         with patch("main.VideoSource", return_value=source), \
-                patch("main.open_writer", side_effect=VideoIOError("writer unavailable")):
+                patch("result_io.open_writer", side_effect=VideoIOError("writer unavailable")):
             with self.assertRaisesRegex(VideoIOError, "writer unavailable"):
                 main.run(self.args())
         self.assertFalse(source.capture.isOpened())
-        report = json.loads((self.root / "output/m1_run.json").read_text(encoding="utf-8"))
+        report = json.loads((self.root / "output/run.json").read_text(encoding="utf-8"))
         self.assertEqual(report["status"], "failed")
         self.assertEqual(report["processed_frames"], 0)
+        self.assertEqual(report["failure_phase"], "video_open")
+        self.assertEqual(report["initial_roi"], list(ROI))
 
     def test_keyboard_interrupt_releases_and_marks_partial_run(self):
         tracker = Mock()
@@ -227,16 +256,86 @@ class PipelineTests(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt):
                 main.run(self.args())
         self.assertFalse(source.capture.isOpened())
-        report = json.loads((self.root / "output/m1_run.json").read_text(encoding="utf-8"))
+        report = json.loads((self.root / "output/run.json").read_text(encoding="utf-8"))
         self.assertEqual(report["status"], "interrupted")
         self.assertEqual(report["stop_reason"], "keyboard_interrupt")
         self.assertEqual(report["processed_frames"], 1)
-        capture = cv2.VideoCapture(str(self.root / "output/tracked.mp4"))
+        self.assertEqual(report["failure_phase"], "frame_process")
+        self.assertEqual(report["error_type"], "KeyboardInterrupt")
+        capture = cv2.VideoCapture(str(self.root / "output/annotated.mp4"))
         try:
             self.assertTrue(capture.read()[0])
             self.assertFalse(capture.read()[0])
         finally:
             capture.release()
+
+    def test_actual_motion_states_rewarm_and_processing_scope(self):
+        for task, direction in (("kcf", "RIGHT"), ("csrt", "APPROACH")):
+            with self.subTest(task=task):
+                config = main.load_config(task)
+                config.update(ema_alpha=1.0, confirm_s=0.0)
+                config_path = self.root / f"{task} config.json"
+                config_path.write_text(json.dumps(config), encoding="utf-8")
+                tracker = Mock()
+                boxes = [(ROI[0] + 10*i, ROI[1], ROI[2], ROI[3]) if task == "kcf" else
+                         (ROI[0], ROI[1], ROI[2] + 6*i, ROI[3] + 6*i) for i in range(1, 12)]
+                tracker.update.side_effect = [(i != 7, box) for i, box in enumerate(boxes, 1)]
+                ticks = [tick for i in range(11) for tick in (i, i + .002)]
+                with patch("main.initialize_tracker", return_value=tracker), \
+                        patch("main.perf_counter", side_effect=ticks):
+                    report = main.run(self.args(task, task, ("--config", str(config_path))))
+                rows = self.rows(task)
+                self.assertEqual(rows[5]["state"], direction)
+                self.assertEqual(rows[6]["state"], direction)
+                self.assertEqual(rows[7]["state"], "LOST")
+                self.assertTrue(all(row["state"] == "UNKNOWN" for row in rows[8:]))
+                self.assertTrue(all(row["feature"] == "" for row in rows[7:]))
+                self.assertEqual(report["config"], config)
+                for row in rows[1:]:
+                    self.assertAlmostEqual(float(row["processing_ms"]), 2)
+
+    def test_camera_quit_and_disconnect_record_actual_lifecycle(self):
+        for disconnected in (False, True):
+            name = "disconnect" if disconnected else "camera_quit"
+            args = main.parse_args(["--task", "kcf", "--student", "lilei", "--camera", "0",
+                                    "--roi", *map(str, ROI), "--out", str(self.root / name)])
+            source = Mock(fps=30, reported_fps=30, expected_frames=None, backend="synthetic",
+                          is_video=False)
+            source.read.side_effect = [(0, 0, np.zeros((480, 640, 3), dtype=np.uint8)),
+                                       VideoIOError("Camera read failed")]
+            with patch("main.VideoSource", return_value=source), \
+                    patch("main.initialize_tracker", return_value=Mock()), \
+                    patch("main.cv2.imshow"), patch("main.cv2.destroyAllWindows"), \
+                    patch("main.cv2.getWindowProperty", return_value=1), \
+                    patch("main.cv2.waitKey", return_value=-1 if disconnected else ord("q")):
+                if disconnected:
+                    with self.assertRaisesRegex(VideoIOError, "Camera read failed"):
+                        main.run(args)
+                else:
+                    main.run(args)
+            source.release.assert_called_once()
+            report = json.loads((args.out / "run.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "failed" if disconnected else "completed")
+            self.assertEqual(report["processed_frames"], 1)
+            self.assertEqual(report["camera_index"], 0)
+            self.assertIsNone(report["clean_id"])
+            if disconnected:
+                self.assertEqual(report["failure_phase"], "input_read")
+                self.assertEqual(report["error_message"], "Camera read failed")
+            else:
+                self.assertEqual(report["stop_reason"], "quit")
+                self.assertEqual(report["decoded_output_frames"], 1)
+
+    def test_output_finalize_failure_preserves_roi_config_and_failure(self):
+        with patch("result_io.verify_video", side_effect=VideoIOError("decode mismatch")):
+            with self.assertRaisesRegex(VideoIOError, "decode mismatch"):
+                main.run(self.args())
+        report = json.loads((self.root / "output/run.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["status"], "failed")
+        self.assertEqual(report["stop_reason"], "output_finalize_failed")
+        self.assertEqual(report["failure_phase"], "output_finalize")
+        self.assertEqual(report["initial_roi"], list(ROI))
+        self.assertEqual(report["processed_frames"], 12)
 
     def test_camera_monotonic_timestamps_and_read_failure(self):
         capture = Mock()

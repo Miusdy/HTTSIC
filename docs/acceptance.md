@@ -1,6 +1,6 @@
 # 功能与实机验收记录
 
-日期：2026-11-16（Asia/Shanghai）。开发人员：李磊（lilei）。验证由 Codex 执行，未记录学生本人验收。以下保留 M1 最小跟踪闭环证据，M2.1 动作核心与配置验收见文末；所有素材及数值样例均为 synthetic，没有使用真实手部视频或生成课程实验结果。
+更新日期：2026-11-17（Asia/Shanghai）。开发人员：李磊（lilei）。验证由 Codex 执行，未记录学生本人验收。以下分阶段保留历史证据；当前主入口行为以文末 M3.2 记录为准。所有素材及数值样例均为 synthetic，没有使用真实手部视频或生成课程实验结果。
 
 ## 实现与输出边界
 
@@ -127,3 +127,25 @@ M2.3 调用交接：`MotionJudge(task, config).update(bbox, timestamp_s, frame_w
 剩余边界：M2.3 的真实动作/控件/overlay/R 集成、M3.2 的业务生命周期与 M3.3 的同源同 ROI 重跑尚待完成；没有正式评估运行、实拍验收或第二台 Windows 结论。
 
 提交前复核：2026-11-17 用户授权检查后提交；Codex 重新执行 45 项 unittest，全部通过，pip check、默认环境检查与 --help 也通过。新证据 `.local/m31-precommit-20261117-102304/`；没有新增实拍、GUI 或人工验收结论。
+
+## M3.2 诊断主流程与生命周期（2026-11-17）
+
+开发人员：李磊（lilei）。已完成 M3.2 不依赖 X 的动作状态、异常/退出、ROI、生效配置和版本接入，记为 M3.2-CORE DONE；M3.2 完整控件输出仍 BLOCKED_EXTERNAL。新增 4 项针对性测试，并将原 pipeline 测试迁移到 M3 输出、增强原用例断言；全量 49 项通过（19 motion/config＋18 pipeline＋12 result_io）。证据 `.local/m32-20261117-103006/` 包含 unittest.txt、environment.json、environment.txt、pip-check.txt、help.txt；环境检查、pip check 和 --help 均成功。
+
+| 验证内容 | 实际结果 |
+|---|---|
+| 实际 tracker 到保存模块 | KCF/CSRT 真实 API 各处理 12 帧 synthetic 视频，predictions/annotated 解码均为 12，索引与源时间不变；MP4/AVI 和 CLI 子进程通过 |
+| 实际 judge 到保存模块 | 注入移动/增面积框、使用真实 MotionJudge，得到 RIGHT/APPROACH；第 7 帧注入 API 失败得到 LOST，第 8 帧恢复后 UNKNOWN，框/特征留空规则正确 |
+| 元信息与 ROI | 保存实际初始 ROI、完整生效配置、源 FPS/尺寸/后端、软件版本与 Git 信息；tracker 初始化或 writer 打开失败仍保留已确认 ROI；首次 ROI 取消为 null |
+| 运行结束 | 自然 EOF 为 completed/eof；模拟 Q 为 interrupted/quit 并有 quit 事件；首次取消为 interrupted/roi_cancelled、空事件表且无伪视频；模拟摄像头 Q 为 completed，断流为 failed |
+| 异常可追溯 | 输入打开、tracker 初始化、writer 打开、帧处理、读帧、输出校验等阶段通过 phase/failure_phase 区分；保存 error_type/error_message/finished_at；TypeError 与 KeyboardInterrupt 仍向上传播，已打开资源释放 |
+| 处理耗时 | perf_counter 仅包围 update、框有效性检查和 judge；注入计时验证逐帧 2ms 的计算路径，首帧不计；该 2ms 是测试输入，不是实测性能 |
+| 缺控件的明确边界 | run.json 写 output_profile=motion_diagnostic、control_available=false、evaluation_eligible=false、pending_components 和 processing_scope；每行 control_value 为空，诊断档案拒绝伪填控件值；常规 ResultWriter 仍要求有限的真实控件值 |
+
+新入口的输出替换原 M1 文件名，保留原始 x/y/w/h（可复算 area）并增加实际 state/feature。历史目录不改动，不维护两套重复写出逻辑。现有最小框/文字绘制仍在原始帧副本上，诊断文字改为实际状态；没有实现 X 的 overlay/widgets，没有 R 重选或控件更新。GUI 分支通过模拟测试，未在本轮重新做原生 Windows GUI 验收；不将旧 M1 GUI 证据视为新版本已实测。
+
+当前输出不是正式评估结果：evaluation_eligible=false 即使 status=completed 也不能进入正式评估。后续 evaluate 必须拒绝该标记/诊断 profile，不得只看 completed；processing_scope=tracker_update_and_motion 不包含控件耗时，不能用于完整算法 FPS。控件到位后主循环须写实际控制值、加入 control 计时、完整 overlay 与 R 生命周期，之后再验收正式输出；不能仅修改元信息标记绕过集成。
+
+run.json 的 phase 表示当前操作，最终为 finished；异常保留 failure_phase 和错误类型/消息。因错误中断的输出保留实际成功写入计数，decoded_output_frames 未核验时为 null；不冒充完整运行。非空目录、非法配置仍在输入读取前拒绝；磁盘不可写时无法保证错误报告落盘，底层异常继续传播。没有真实手部、人工真值、课程指标或第二台 Windows 结论。
+
+M3.2 提交前复核（2026-11-17）：49 项测试、pip check、默认环境检查及 --help 再次通过，日志另存 `.local/m32-precommit-20261117-103241/`。未重做实拍、GUI 或第二台 Windows 验收，完整控件集成仍为外部依赖。

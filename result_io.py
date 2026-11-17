@@ -1,7 +1,7 @@
 """M3 result storage. Callers supply observations and already-rendered frames.
 
-This module does not track, classify, update controls or draw. The main-loop
-integration remains separate from this independently usable storage component.
+This module does not track, classify, update controls or draw. Diagnostic runs
+explicitly mark missing control integration and cannot represent formal results.
 """
 
 from contextlib import ExitStack
@@ -95,6 +95,10 @@ class ResultWriter:
     def __init__(self, output, metadata):
         self.output = Path(output)
         self.report = deepcopy(metadata)
+        self._diagnostic = self.report.get("output_profile") == "motion_diagnostic"
+        if self._diagnostic and (self.report.get("control_available") is not False
+                                 or self.report.get("evaluation_eligible") is not False):
+            raise ValueError("Motion diagnostics require unavailable controls and evaluation_eligible=false")
         if self.report.get("task") not in ("kcf", "csrt"):
             raise ValueError("Unknown task")
         if (self.report.get("input_path") is None) == (self.report.get("camera_index") is None):
@@ -104,7 +108,8 @@ class ResultWriter:
                 ("mp4v", ".mp4"), ("MJPG", ".avi")):
             raise ValueError("Use mp4v/.mp4 or MJPG/.avi")
         self.report.update(processed_frames=0, status="running", stop_reason=None,
-                           decoded_output_frames=None)
+                           decoded_output_frames=None, finished_at=None, error_type=None,
+                           error_message=None, failure_phase=None)
         self.video_path = self.output / ("annotated" + config["video_extension"])
         self._stack = ExitStack()
         self._writer = None
@@ -118,6 +123,16 @@ class ResultWriter:
         temporary = self.output / "run.json.tmp"
         temporary.write_text(payload + "\n", encoding="utf-8")
         temporary.replace(self.output / "run.json")
+
+    def _record_exception(self, exc, reason):
+        self.report.update(status="interrupted" if isinstance(exc, KeyboardInterrupt) else "failed",
+                           stop_reason="keyboard_interrupt" if isinstance(exc, KeyboardInterrupt) else reason,
+                           error_type=type(exc).__name__, error_message=str(exc),
+                           failure_phase=self.report.get("phase"))
+
+    def _save_terminal(self):
+        self.report.update(finished_at=datetime.now(timezone.utc).isoformat(), phase="finished")
+        self._save()
 
     def __enter__(self):
         if self._active or self._closed:
@@ -137,11 +152,11 @@ class ResultWriter:
             self._events.writeheader()
             self._active = True
             return self
-        except BaseException:
+        except BaseException as exc:
             self._stack.close()
             self._closed = True
-            self.report.update(status="failed", stop_reason="output_open_failed")
-            self._save()
+            self._record_exception(exc, "output_open_failed")
+            self._save_terminal()
             raise
 
     def _require_active(self):
@@ -200,7 +215,10 @@ class ResultWriter:
                 raise ValueError("UNKNOWN/LOST require an empty feature")
         elif not _number(row["feature"]):
             raise ValueError("Ready states require a finite feature")
-        if not _number(row["control_value"]):
+        if self._diagnostic:
+            if row["control_value"] is not None:
+                raise ValueError("Motion diagnostics must leave unavailable control_value empty")
+        elif not _number(row["control_value"]):
             raise ValueError("Provide the actual finite control value")
         if index and (not _number(row["processing_ms"]) or row["processing_ms"] < 0):
             raise ValueError("Provide finite nonnegative processing_ms after initialization")
@@ -244,12 +262,12 @@ class ResultWriter:
                 self.report["decoded_output_frames"] = verify_video(
                     self.video_path, self.report["processed_frames"], self._size, self._fps)
             self.report.update(status=status, stop_reason=stop_reason)
-        except BaseException:
-            self.report.update(status="failed", stop_reason="output_finalize_failed")
+        except BaseException as exc:
+            self._record_exception(exc, "output_finalize_failed")
             raise
         finally:
             self._closed = True
-            self._save()
+            self._save_terminal()
 
     def __exit__(self, exc_type, exc, traceback):
         if not self._closed:
@@ -257,9 +275,9 @@ class ResultWriter:
                 self._stack.close()
             finally:
                 self._closed = True
-                status = "interrupted" if exc_type is None or issubclass(exc_type, KeyboardInterrupt) else "failed"
-                reason = ("not_finalized" if exc_type is None else
-                          "keyboard_interrupt" if issubclass(exc_type, KeyboardInterrupt) else "exception")
-                self.report.update(status=status, stop_reason=reason)
-                self._save()
+                if exc is None:
+                    self.report.update(status="interrupted", stop_reason="not_finalized")
+                else:
+                    self._record_exception(exc, "exception")
+                self._save_terminal()
         return False
