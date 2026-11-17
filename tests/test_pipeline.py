@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stderr
 import csv
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -106,6 +107,105 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["decoded_output_frames"], 12)
         self.assertTrue((self.root / "cli output" / "annotated.avi").exists())
+
+    def test_same_video_saved_roi_and_config_replay_in_fresh_processes(self):
+        # Non-integer FPS and a non-default resize expose source-time/coordinate errors.
+        # These are synthetic diagnostics, never formal student experiments.
+        write_synthetic(self.video, count=18, fps=29.97)
+        source_digest = hashlib.sha256(self.video.read_bytes()).hexdigest()
+        capture = cv2.VideoCapture(str(self.video))
+        try:
+            fps = capture.get(cv2.CAP_PROP_FPS)
+            source_count = 0
+            while True:
+                ok, frame = capture.read()
+                if not ok:
+                    break
+                self.assertEqual(frame.shape, (480, 640, 3))
+                source_count += 1
+        finally:
+            capture.release()
+        self.assertEqual(source_count, 18)
+        scaled_roi = [90, 70, 60, 60]
+        for task, codec, extension in (("kcf", "mp4v", ".mp4"), ("csrt", "MJPG", ".avi")):
+            with self.subTest(task=task):
+                config = main.load_config(task)
+                config.update(resize_width=320, video_codec=codec, video_extension=extension)
+                config_path = self.root / f"{task} replay config.json"
+                config_path.write_text(json.dumps(config), encoding="utf-8")
+                runs = []
+                for attempt in range(2):
+                    output = self.root / f"{task} replay {attempt}"
+                    # Replay the actual persisted ROI and effective config, not a second guess.
+                    roi = scaled_roi if not runs else runs[0][0]["initial_roi"]
+                    if runs:
+                        config_path.write_text(json.dumps(runs[0][0]["config"]), encoding="utf-8")
+                    completed = subprocess.run([
+                        sys.executable, str(ROOT / "main.py"), "--task", task, "--student", "lilei",
+                        "--video", str(self.video), "--roi", *map(str, roi), "--no-display",
+                        "--config", str(config_path), "--out", str(output)],
+                        capture_output=True, text=True, encoding="utf-8", timeout=30)
+                    self.assertEqual(completed.returncode, 0, completed.stderr)
+                    report = json.loads((output / "run.json").read_text(encoding="utf-8"))
+                    rows = self.rows(output.name)
+                    self.assertEqual((report["status"], report["stop_reason"]), ("completed", "eof"))
+                    self.assertEqual(report["processed_frames"], source_count)
+                    self.assertEqual(report["decoded_output_frames"], source_count)
+                    self.assertEqual(report["initial_roi"], scaled_roi)
+                    self.assertEqual(report["output_size"], [320, 240])
+                    self.assertEqual(report["config"], config)
+                    self.assertEqual(report["source_fps"], fps)
+                    self.assertEqual(report["write_fps"], fps)
+                    self.assertFalse(report["evaluation_eligible"])
+                    self.assertEqual([int(row["frame_idx"]) for row in rows], list(range(source_count)))
+                    self.assertEqual([float(rows[0][key]) for key in ("x", "y", "w", "h")], scaled_roi)
+                    for index, row in enumerate(rows):
+                        self.assertAlmostEqual(float(row["timestamp_s"]), index / fps, places=12)
+                        self.assertEqual(row["bbox_valid"], "1")
+                        self.assertEqual(row["control_value"], "")
+                        if index:
+                            self.assertEqual(row["tracker_ok"], "1")
+                    with (output / "events.csv").open(encoding="utf-8-sig", newline="") as stream:
+                        reader = csv.DictReader(stream)
+                        self.assertIn("event", reader.fieldnames)
+                        self.assertEqual(list(reader), [])
+                    # Independently decode every output frame, rather than trusting run.json.
+                    capture = cv2.VideoCapture(str(output / ("annotated" + extension)))
+                    try:
+                        self.assertTrue(capture.isOpened())
+                        decoded = 0
+                        while True:
+                            ok, frame = capture.read()
+                            if not ok:
+                                break
+                            self.assertEqual(frame.shape, (240, 320, 3))
+                            decoded += 1
+                        self.assertEqual(decoded, source_count)
+                    finally:
+                        capture.release()
+                    runs.append((report, rows))
+                for first, second in zip(runs[0][1], runs[1][1]):
+                    for key in first:
+                        if key == "processing_ms":
+                            continue  # Wall-clock performance is not a reproducibility invariant.
+                        if key in ("x", "y", "w", "h", "feature", "timestamp_s") and first[key]:
+                            self.assertAlmostEqual(float(first[key]), float(second[key]), delta=1e-9)
+                        else:
+                            self.assertEqual(first[key], second[key])
+        self.assertEqual(hashlib.sha256(self.video.read_bytes()).hexdigest(), source_digest)
+
+    def test_replay_refuses_completed_output_without_changing_any_artifact(self):
+        args = self.args()
+        main.run(args)
+        before = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                  for path in args.out.iterdir()}
+        self.assertEqual(set(before), {"run.json", "predictions.csv", "events.csv", "annotated.mp4"})
+        with patch("main.VideoSource", side_effect=AssertionError("conflict opened input")):
+            with self.assertRaisesRegex(ValueError, "empty directory"):
+                main.run(args)
+        after = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                 for path in args.out.iterdir()}
+        self.assertEqual(after, before)
 
     def test_lost_invalid_boxes_and_recovery_keep_all_frames(self):
         tracker = Mock()

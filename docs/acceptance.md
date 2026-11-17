@@ -149,3 +149,19 @@ M2.3 调用交接：`MotionJudge(task, config).update(bbox, timestamp_s, frame_w
 run.json 的 phase 表示当前操作，最终为 finished；异常保留 failure_phase 和错误类型/消息。因错误中断的输出保留实际成功写入计数，decoded_output_frames 未核验时为 null；不冒充完整运行。非空目录、非法配置仍在输入读取前拒绝；磁盘不可写时无法保证错误报告落盘，底层异常继续传播。没有真实手部、人工真值、课程指标或第二台 Windows 结论。
 
 M3.2 提交前复核（2026-11-17）：49 项测试、pip check、默认环境检查及 --help 再次通过，日志另存 `.local/m32-precommit-20261117-103241/`。未重做实拍、GUI 或第二台 Windows 验收，完整控件集成仍为外部依赖。
+
+## M3.3 同源同 ROI 诊断重跑（2026-11-17）
+
+开发人员：李磊（lilei）。Codex 新增并执行 2 项 pipeline 回归测试，未记录学生本人验收。M3.3-CORE DONE；完整 M3.3 因缺少 widgets/overlay/R 集成仍为 BLOCKED_EXTERNAL。未修改业务模块、X 组件或配置默认值。
+
+实际执行：`-m unittest discover -s tests -v` 共 51 项通过（19 motion/config＋20 pipeline＋12 result_io）；pip check、默认环境 API 检查及 `main.py --help` 通过。证据 `.local/m33-20261117-103641/`：unittest.txt、python.txt、pip-check.txt、environment.json、environment.txt、help.txt。
+
+- 同源重跑：临时生成明确标识 synthetic 的 18 帧 MJPG 源视频，请求 29.97 FPS，实际逐帧解码源片确认数量，按读取到的 FPS 校验时间；KCF/mp4v 和 CSRT/MJPG 各在两个独立 CLI 进程运行。CSRT 同样归属 lilei 的共享框架验证，不生成徐文杰个人成果。
+- ROI 与坐标：配置宽度 320，输出为 320×240；首帧 `(90,70,60,60)` 对应原 640×480 素材中的 `(180,140,120,120)`。第二次从首次 run.json 读取实际 ROI 和配置重跑；验证首框保存值、全部框有效标志，以及两次逐帧 x/y/w/h 一致。该坐标检查不代表手部定位准确率。
+- 帧与时间：每次 predictions 索引均为 0～17，时间为 frame_idx/source_fps（12 位小数断言）；报告计数、CSV 行数及独立逐帧解码的视频数量均为 18，输出每帧尺寸为 320×240。源片 SHA-256 前后不变。
+- 可复现字段：逐行比较除 processing_ms 外的所有预测字段，数值绝对容差 1e-9，状态/标志/空值精确相等；不要求实际处理耗时、开始/结束墙钟时间或压缩文件字节一致。每次自然 EOF、空事件表有表头、evaluation_eligible=false，control_value 为空。
+- 防覆盖：对已完成的真实输出目录再调用入口，确认在打开输入前拒绝，run.json、predictions.csv、events.csv、annotated.mp4 文件集合及 SHA-256 全部不变。原有非空目录用户文件保护测试同时通过。
+
+所有测试素材/运行结果均在 TemporaryDirectory 中自动清理，持久日志仅存于被忽略的 .local。没有实拍样本、人工真值、正式指标或真实性能结论；没有重新进行 GUI、摄像头、第二台 Windows 或学生本人验收。X 组件接入后仍需对实际 control_value、control 耗时、overlay 与 R 生命周期重新验收完整输出，不能仅去掉诊断标记。
+
+M3.3 提交前复核（2026-11-17）：51 项 unittest、pip check、默认环境 API 检查和 main.py --help 再次通过；证据另存 `.local/m33-precommit-20261117-103912/`。未改变依赖或环境，未新增实拍、GUI、第二台 Windows 或学生本人验收。
