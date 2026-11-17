@@ -219,3 +219,22 @@ M4.2 提交前复核（2026-11-17）：Codex 对照契约审查实现、9 项新
 
 
 M5.1 提交前复核（2026-11-17）：Codex 对照契约复核评估实现、variant 接入、14 项新增测试和文档，未发现阻塞本次提交的问题；重新执行全量 74 项 unittest、pip check、默认环境 API 检查及 evaluate.py/main.py --help，全部通过。证据另存 .local/m51-precommit-20261117-161408/，保留旧报告。未修改依赖或环境，未新增实拍、学生本人或第二台 Windows 验收。
+
+## M5.4 自动检查验收（2026-11-17）
+
+开发人员：李磊（lilei）。Codex 执行 82 项 unittest，全通过（原 74＋新增 8）；证据 .local/m54-20261117-161711/unittest.txt。新增覆盖：完整配对与明确评分索引；同分母不同评分集合/真值；冻结参数和 ROI 漂移；篡改 summary/aggregate；缺少版本与漏测试视频；原片换名复制跨 split；自定义共同预热及配置不变性；CLI 必填参数和报告防覆盖。既有测试继续覆盖两任务、诊断拒绝、失败行和实际视频帧完整性。没有学生本人、实拍或第二台 Windows 验收。
+
+使用方式（仅命令格式；目前没有真实合格结果，不能运行正式实验）：调参只用本人 tune 素材，确定后将 improved 配置另存为 data/lilei/frozen_kcf.json，保留调参记录及冻结时间证据。baseline 和 improved 都向 main.py 的 --config 传这同一文件，通过 --variant 选择版本，后者保存最终配置；同一视频两次复用首帧 ROI。不要将 baseline 派生快照作为 improved 源配置。当前 main.py 仍是诊断模式，--eval 限制待组件集成后解除。
+
+待每次正式结果已有 summary.json，可在项目根目录执行：
+
+```powershell
+. .\.local\use-environment.ps1
+& $ProjectPython evaluate.py --audit results/lilei/test_batch --student lilei --frozen-config data/lilei/frozen_kcf.json
+```
+
+批次直接子目录只放本人的 baseline/improved 测试结果；summary 中注释路径须仍可访问，整个个人 manifest/cleaning_log 和原片须保留。输出 audit.json；可以先运行 --aggregate，审计会核对已有 aggregate.json，否则在审计报告中直接提供重算汇总。已有 audit.json 不覆盖，重做时先自行保存旧证据。
+
+automatic_checks_passed 仅表示所提供文件通过自动一致性检查；planned_test_count_met 单独表示是否达到 7 对。两者均不能替代个人 12 段采集、人工标注、调参历史/冻结先后、独立素材及真实手部效果验收。M5.4-AUTO DONE，M5.4 完整实验核验 BLOCKED_EXTERNAL。
+
+M5.4 自动检查提交前复核（2026-11-17）：Codex 审查配置派生、成对审计、8 项新增测试及文档边界，未发现阻塞本次提交的问题；重新执行全量 82 项 unittest、pip check、默认环境 API 检查及 main.py/evaluate.py --help，全部通过。证据另存 .local/m54-precommit-20261117-162314/，保留旧报告。未修改依赖或环境，未新增实拍、学生本人或第二台 Windows 验收。

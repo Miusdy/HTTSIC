@@ -6,12 +6,13 @@ unless absolute. The CLI refuses diagnostic/incomplete runs.
 """
 
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
 import sys
 
-from motion import validate_motion_config
+from main import load_config, variant_config
 from prepare_data import LOG_FIELDS, MANIFEST_FIELDS, read_csv
 from result_io import EVENT_FIELDS, PREDICTION_FIELDS
 from tracking import validate_roi
@@ -269,7 +270,7 @@ def evaluate_run(directory, labels_path, bbox_path=None, *, root=ROOT):
     config = run.get('config', {})
     if not isinstance(config, dict):
         raise ValueError('Run configuration must be an object')
-    validate_motion_config(config)
+    variant_config(config, variant)
     if config.get('mirror') is not False:
         raise ValueError('Only non-mirrored coordinates supported')
     if variant == 'baseline' and (config['ema_alpha'] != 1 or config['confirm_s'] != 0):
@@ -416,7 +417,117 @@ def aggregate(directory):
         group['metrics'] = metrics_from_counts(group['task'], group['counts'], matrix)
     return dict(schema_version=1, videos=videos, groups=list(groups.values()),
                 warnings=['Overall groups include all supplied splits; use scene_split for test-only results. '
-                          'Pairwise scoring-set/config/ROI and split-leakage audit remains M5.4.'])
+                          'Use --audit with a frozen config for pairwise and split-leakage checks.'])
+
+
+def file_hash(path):
+    with Path(path).open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def audit_dataset(root, student):
+    """Check the whole personal manifest, not only videos selected for a batch."""
+    personal = Path(root) / 'data' / student
+    manifest = read_csv(personal / 'manifest.csv', MANIFEST_FIELDS)
+    logs = read_csv(personal / 'cleaning_log.csv', LOG_FIELDS)
+    raw_by_id, identities = {}, {}
+    for raw in manifest:
+        if (not raw['raw_id'] or raw['raw_id'] in raw_by_id or raw['owner'] != student
+                or raw['split'] not in ('tune', 'test')
+                or raw['condition'] not in ('simple', 'clutter', 'challenge') or not raw['path']):
+            raise ValueError('Invalid/duplicate raw identity, owner, condition or split')
+        path = resolve_input(raw['path'], root)
+        digest = file_hash(path)  # Missing original material cannot pass the audit.
+        for identity in (('path', str(path).casefold()), ('sha256', digest)):
+            previous = identities.setdefault(identity, raw['split'])
+            if previous != raw['split']:
+                raise ValueError('Tune/test leakage: same raw path or content in both splits')
+        raw_by_id[raw['raw_id']] = raw
+    clean_by_id = {}
+    for clean in logs:
+        if clean['operator'] != student or clean['raw_id'] not in raw_by_id:
+            raise ValueError('Cleaning log has unknown raw_id or wrong operator')
+        if clean['operation'] == 'exclude':
+            continue
+        if not clean['clean_id'] or clean['clean_id'] in clean_by_id:
+            raise ValueError('Missing/duplicate clean_id in cleaning log')
+        if clean['status'] != 'completed' or clean['operation'] not in ('copy', 'trim_resize'):
+            raise ValueError('Unresolved failed/incomplete cleaning operation')
+        clean_by_id[clean['clean_id']] = clean
+    expected = {cid for cid, clean in clean_by_id.items()
+                if raw_by_id[clean['raw_id']]['split'] == 'test'}
+    if not expected:
+        raise ValueError('No completed test videos in cleaning log')
+    return expected, dict(raw_count=len(manifest), test_clean_ids=sorted(expected),
+                         manifest_sha256=file_hash(personal / 'manifest.csv'),
+                         cleaning_log_sha256=file_hash(personal / 'cleaning_log.csv'))
+
+
+def audit_batch(directory, student, frozen_config, *, root=ROOT):
+    """Re-evaluate every run, compare paired scoring identities, and pool counts.
+
+    This verifies supplied artifacts, not when a human tuned parameters. The
+    frozen improved JSON must be retained separately before test experiments.
+    """
+    if student not in ('lilei', 'xuwenjie'):
+        raise ValueError('Known student required')
+    task = 'kcf' if student == 'lilei' else 'csrt'
+    frozen = load_config(task, frozen_config)
+    expected, dataset = audit_dataset(root, student)
+    batch = aggregate(directory)
+    aggregate_path = Path(directory) / 'aggregate.json'
+    if aggregate_path.exists() and read_json(aggregate_path) != batch:
+        raise ValueError('Stored aggregate differs from recomputed pooled counts/metrics')
+    pairs = {}
+    for saved in batch['videos']:
+        if saved['student'] != student or saved['task'] != task or saved['split'] != 'test':
+            raise ValueError('Audit batch must contain only this student/task test runs')
+        path = Path(saved['summary_path']).parent.resolve()
+        if not saved.get('labels_path'):
+            raise ValueError('Summary must identify its annotation files')
+        fresh = evaluate_run(path, saved['labels_path'], saved.get('bbox_gt_path'), root=root)
+        # Includes provenance, denominators AND derived metrics; stale/tampered
+        # summaries must not enter the already computed pooled totals.
+        stored = {key: value for key, value in saved.items() if key != 'summary_path'}
+        if fresh != stored:
+            raise ValueError('Stored summary differs from re-evaluated run/annotations/provenance')
+        variant, cid = fresh['variant'], fresh['clean_id']
+        if fresh['config'] != variant_config(frozen, variant):
+            raise ValueError('Run differs from frozen baseline/improved configuration')
+        run = read_json(path / 'run.json')
+        truth = expand_labels(read_csv(fresh['labels_path'], LABEL_FIELDS), cid, task,
+                              fresh['counts']['total_frames'])
+        rows = predictions(read_csv(path / 'predictions.csv', list(PREDICTION_FIELDS)),
+                           task, fresh['source_fps'])
+        scored = [r['frame_idx'] for r, label in zip(rows, truth)
+                  if r['timestamp_s'] >= frozen['eval_warmup_s'] and label != 'UNSCORABLE']
+        signature = dict(input_path=str(resolve_input(run['input_path'], root)),
+                         initial_roi=run['initial_roi'], output_size=run['output_size'],
+                         source_fps=fresh['source_fps'], truth=truth, scored_frames=scored,
+                         bbox_gt=read_csv(fresh['bbox_gt_path'], BOX_FIELDS)
+                         if fresh['bbox_gt_path'] else [])
+        pairs.setdefault(cid, {})[variant] = (signature, path)
+    if set(pairs) != expected:
+        raise ValueError('Batch must cover every completed test clean_id exactly once per variant')
+    reports = []
+    for cid, pair in sorted(pairs.items()):
+        if set(pair) != {'baseline', 'improved'}:
+            raise ValueError(f'Missing baseline/improved pair: {cid}')
+        base, improved = pair['baseline'][0], pair['improved'][0]
+        if base != improved:
+            raise ValueError(f'Pair differs in input/ROI/coordinates/truth/scoring set: {cid}')
+        reports.append(dict(clean_id=cid, scored_frame_indices=base['scored_frames'],
+                            total_frames=len(base['truth']), initial_roi=base['initial_roi']))
+    return dict(schema_version=1, audit_kind='artifact_checks', student=student, task=task,
+                automatic_checks_passed=True, frozen_config=frozen,
+                frozen_config_sha256=file_hash(frozen_config), dataset=dataset,
+                pair_count=len(reports), planned_test_pair_count=7,
+                planned_test_count_met=len(reports) == 7, pairs=reports, groups=batch['groups'],
+                limitations=['Artifact checks cannot prove parameters were tuned only on tune data '
+                             'or that the frozen config predates testing; retain human tuning records.',
+                             'Raw hashes detect identical files, not re-encoded/copied excerpts of '
+                             'the same recording; independent collection requires human review.',
+                             'Passing checks does not establish real-hand accuracy or personal acceptance.'])
 
 
 def main(argv=None):
@@ -424,19 +535,28 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--run', type=Path)
     mode.add_argument('--aggregate', type=Path, help='Batch with immediate run subdirectories')
+    mode.add_argument('--audit', type=Path, help='Recheck all paired test runs and write audit.json')
+    parser.add_argument('--student', choices=('lilei', 'xuwenjie'))
+    parser.add_argument('--frozen-config', type=Path, help='Retained improved JSON used for both variants')
     parser.add_argument('--labels', type=Path)
     parser.add_argument('--bbox-gt', type=Path)
     args = parser.parse_args(argv)
     if args.run and args.labels is None:
         parser.error('--run requires --labels')
-    if args.aggregate and (args.labels or args.bbox_gt):
-        parser.error('--aggregate does not accept annotation arguments')
-    output = (args.run / 'summary.json') if args.run else (args.aggregate / 'aggregate.json')
+    if not args.run and (args.labels or args.bbox_gt):
+        parser.error('--aggregate/--audit do not accept annotation arguments')
+    if args.audit and (not args.student or not args.frozen_config):
+        parser.error('--audit requires --student and --frozen-config')
+    if not args.audit and (args.student or args.frozen_config):
+        parser.error('--student/--frozen-config require --audit')
+    output = (args.run / 'summary.json' if args.run else args.aggregate / 'aggregate.json'
+              if args.aggregate else args.audit / 'audit.json')
     try:
         if output.exists():
             raise ValueError(f'Refusing to overwrite: {output}')
         result = (evaluate_run(args.run, args.labels, args.bbox_gt) if args.run
-                  else aggregate(args.aggregate))
+                  else aggregate(args.aggregate) if args.aggregate else
+                  audit_batch(args.audit, args.student, args.frozen_config))
         write_json(output, result)
     except (OSError, ValueError, VideoIOError) as exc:
         print(f'error: {exc}', file=sys.stderr)

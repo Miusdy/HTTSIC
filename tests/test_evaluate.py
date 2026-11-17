@@ -291,6 +291,158 @@ class EvaluateTests(unittest.TestCase):
             main.parse_args(['--task', 'kcf', '--student', 'lilei', '--video', 'x.avi',
                              '--out', 'out', '--eval'])
 
+    def audit_fixture(self):
+        self.rows = [row(0, 'UNKNOWN')] + [row(i, 'LEFT') for i in range(1, 8)]
+        self.labels = labels_for(['STILL'] + ['LEFT'] * 7)
+        personal = self.root / 'data/lilei'
+        personal.mkdir(parents=True)
+        raw = dict.fromkeys(MANIFEST_FIELDS, '')
+        raw.update(raw_id='raw1', owner='lilei', path='synthetic.avi',
+                   condition='simple', split='test')
+        clean = dict.fromkeys(LOG_FIELDS, '')
+        clean.update(raw_id='raw1', clean_id='synthetic', operator='lilei', operation='copy',
+                     output_path='synthetic.avi', status='completed')
+        write_csv(personal / 'manifest.csv', MANIFEST_FIELDS, [raw])
+        write_csv(personal / 'cleaning_log.csv', LOG_FIELDS, [clean])
+        for variant in ('baseline', 'improved'):
+            directory, labels = self.fixture(variant, variant=variant)
+            summary = evaluate.evaluate_run(directory, labels, root=self.root)
+            evaluate.write_json(directory / 'summary.json', summary)
+        frozen = self.root / 'frozen.json'
+        frozen.write_text(json.dumps(summary['config']), encoding='utf-8')
+        return frozen
+
+    def audit(self, frozen):
+        return evaluate.audit_batch(self.root, 'lilei', frozen, root=self.root)
+
+    def refresh_summary(self, variant):
+        directory = self.root / variant
+        summary = evaluate.evaluate_run(directory, self.root / f'{variant}_labels.csv', root=self.root)
+        (directory / 'summary.json').write_text(json.dumps(summary), encoding='utf-8')
+
+    def test_audit_recomputes_pairs_and_reports_exact_scoring_frames(self):
+        result = self.audit(self.audit_fixture())
+        self.assertTrue(result['automatic_checks_passed'])
+        self.assertFalse(result['planned_test_count_met'])
+        self.assertEqual(result['pairs'][0]['scored_frame_indices'], [4, 5, 6, 7])
+        overall = [g for g in result['groups'] if g['scope'] == 'overall']
+        self.assertEqual(len(overall), 2)
+        for group in overall:
+            self.assertEqual(group['metrics']['accuracy'], evaluate.ratio(4, 4))
+        self.assertTrue(result['limitations'])
+
+    def test_audit_rejects_stale_metrics_and_missing_variant(self):
+        frozen = self.audit_fixture()
+        path = self.root / 'baseline/summary.json'
+        original = path.read_text(encoding='utf-8')
+        summary = json.loads(original)
+        summary['metrics']['accuracy']['value'] = .25
+        path.write_text(json.dumps(summary), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'Stored summary'):
+            self.audit(frozen)
+        path.write_text(original, encoding='utf-8')
+        (self.root / 'baseline').rename(self.root / 'hidden_baseline')
+        # Move outside batch rather than silently ignoring a directory with a run.
+        batch = self.root / 'batch'
+        batch.mkdir()
+        (self.root / 'improved').rename(batch / 'improved')
+        self.refresh_summary_at_batch(batch)
+        with self.assertRaisesRegex(ValueError, 'Missing baseline/improved'):
+            evaluate.audit_batch(batch, 'lilei', frozen, root=self.root)
+
+    def refresh_summary_at_batch(self, batch):
+        summary = evaluate.evaluate_run(batch / 'improved', self.root / 'improved_labels.csv', root=self.root)
+        (batch / 'improved/summary.json').write_text(json.dumps(summary), encoding='utf-8')
+
+    def test_audit_rejects_equal_count_different_scoring_sets_and_truth(self):
+        frozen = self.audit_fixture()
+        for variant, index in (('baseline', 5), ('improved', 6)):
+            labels = deepcopy(self.labels)
+            labels[index]['label'] = 'UNSCORABLE'
+            write_csv(self.root / f'{variant}_labels.csv', evaluate.LABEL_FIELDS, labels)
+            self.refresh_summary(variant)
+        with self.assertRaisesRegex(ValueError, 'Pair differs'):
+            self.audit(frozen)
+        write_csv(self.root / 'improved_labels.csv', evaluate.LABEL_FIELDS, self.labels)
+        self.refresh_summary('improved')
+        for index, label in ((5, 'UNSCORABLE'), (5, 'RIGHT')):
+            labels = deepcopy(self.labels)
+            labels[index]['label'] = label
+            write_csv(self.root / 'baseline_labels.csv', evaluate.LABEL_FIELDS, labels)
+            self.refresh_summary('baseline')
+            with self.assertRaisesRegex(ValueError, 'Pair differs'):
+                self.audit(frozen)
+
+    def test_audit_rejects_roi_and_frozen_config_drift(self):
+        frozen = self.audit_fixture()
+        path = self.root / 'baseline/run.json'
+        original = evaluate.read_json(path)
+        changed = deepcopy(original)
+        changed['config']['dx_threshold'] = .03
+        path.write_text(json.dumps(changed), encoding='utf-8')
+        self.refresh_summary('baseline')
+        with self.assertRaisesRegex(ValueError, 'frozen'):
+            self.audit(frozen)
+        changed = deepcopy(original)
+        changed['initial_roi'][0] = 5
+        path.write_text(json.dumps(changed), encoding='utf-8')
+        rows = deepcopy(self.rows)
+        rows[0]['x'] = 5
+        write_csv(self.root / 'baseline/predictions.csv', PREDICTION_FIELDS, rows)
+        self.refresh_summary('baseline')
+        with self.assertRaisesRegex(ValueError, 'Pair differs'):
+            self.audit(frozen)
+
+    def test_audit_detects_raw_content_leakage_and_missing_test_video(self):
+        frozen = self.audit_fixture()
+        personal = self.root / 'data/lilei'
+        manifest = evaluate.read_csv(personal / 'manifest.csv', MANIFEST_FIELDS)
+        (self.root / 'alias.avi').write_bytes((self.root / 'synthetic.avi').read_bytes())
+        write_csv(personal / 'manifest.csv', MANIFEST_FIELDS,
+                  manifest + [dict(manifest[0], raw_id='raw2', path='alias.avi', split='tune')])
+        with self.assertRaisesRegex(ValueError, 'leakage'):
+            self.audit(frozen)
+        write_csv(personal / 'manifest.csv', MANIFEST_FIELDS, manifest)
+        logs = evaluate.read_csv(personal / 'cleaning_log.csv', LOG_FIELDS)
+        write_csv(personal / 'cleaning_log.csv', LOG_FIELDS,
+                  logs + [dict(logs[0], clean_id='missing_test', output_path='missing_test.avi')])
+        with self.assertRaisesRegex(ValueError, 'every completed test'):
+            self.audit(frozen)
+
+    def test_variant_custom_freeze_preserves_shared_warmup_and_input(self):
+        for task in ('kcf', 'csrt'):
+            config = main.load_config(task)
+            config.update(window_s=.6, confirm_s=.2, eval_warmup_s=.8, ema_alpha=.3)
+            original = deepcopy(config)
+            baseline = main.variant_config(config, 'baseline')
+            self.assertEqual(config, original)
+            self.assertEqual(baseline, dict(original, ema_alpha=1.0, confirm_s=0.0))
+            config['eval_warmup_s'] = .6
+            with self.assertRaises(ValueError):
+                main.variant_config(config, 'baseline')
+
+    def test_audit_cli_requirements_and_refuses_overwrite(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            evaluate.main(['--audit', str(self.root)])
+        frozen = self.audit_fixture()
+        # CLI uses the real repository root; refuse an existing report before any work.
+        report = self.root / 'audit.json'
+        report.write_text('preserved', encoding='utf-8')
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(evaluate.main(['--audit', str(self.root), '--student', 'lilei',
+                                           '--frozen-config', str(frozen)]), 1)
+        self.assertEqual(report.read_text(encoding='utf-8'), 'preserved')
+
+    def test_audit_checks_existing_pooled_report(self):
+        frozen = self.audit_fixture()
+        batch = evaluate.aggregate(self.root)
+        evaluate.write_json(self.root / 'aggregate.json', batch)
+        self.assertTrue(self.audit(frozen)['automatic_checks_passed'])
+        batch['groups'][0]['metrics']['accuracy']['value'] = .125
+        (self.root / 'aggregate.json').write_text(json.dumps(batch), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'Stored aggregate'):
+            self.audit(frozen)
+
 
 if __name__ == '__main__':
     unittest.main()

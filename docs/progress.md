@@ -1,6 +1,6 @@
 # 开发进度
 
-更新：2026-11-17（Asia/Shanghai）。开发人员：李磊（lilei）。本轮完成 M5.1 独立评估校验、指标与批次汇总，状态 DONE；开发基线 046cb6d；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。全量 74 项测试通过。没有个人视频样本及 X 组件，实拍、控件集成、绘图和个人正式实验仍未完成；AI 实际辅助见 docs/contributions.md。
+更新：2026-11-17（Asia/Shanghai）。开发人员：李磊（lilei）。本轮完成 baseline/improved 配置复用及 M5.4-AUTO 自动检查；开发基线 dc1c001；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。全量 82 项测试通过。没有个人视频样本及 X 组件，M5.4 正式实验审计仍为 BLOCKED_EXTERNAL；AI 实际辅助见 docs/contributions.md。
 
 下表保留全项目进度便于交接，不表示本工作线负责全部任务。当前执行范围为 `[L]`、`[P:李磊]` 和联合任务中的李磊部分；徐文杰组件作为协作依赖跟踪。
 
@@ -30,7 +30,8 @@
 | M5.1 | DONE | 李磊 | evaluate.py、tests/test_evaluate.py；main.py 的 variant/生效配置记录 | 新增 14 项，全量 74 项测试通过；.local/m51-20261117-160540/unittest.txt | 仅软件及 synthetic fixture 验证；现有诊断结果仍不可正式评估 |
 | M5.2 | TODO | 徐文杰 | — | — | plots 待本人实现；本轮只输出数值 JSON |
 | M5.3 | BLOCKED_EXTERNAL | 各自 | — | 无个人素材/人工标注，控件组件未到位 | 李磊仅负责本人调参/正式实验，不生成徐文杰个人成果 |
-| M5.4 | TODO | 李磊 | M5.1 已提供计数汇总及分组基础 | 尚未执行正式成对实验审计 | 待成对结果核对评分集合、ROI/冻结配置及调参测试泄漏 |
+| M5.4 | BLOCKED_EXTERNAL | 李磊 | 自动检查见 M5.4-AUTO | 尚无个人正式成对实验 | 待个人素材、人工标注、X 组件及调参历史人工核验 |
+| M5.4-AUTO | DONE | 李磊 | evaluate.py --audit；main.variant_config 共用完整配置校验和成对派生 | 新增 8 项，全量 82 项 unittest 通过；.local/m54-20261117-161711/ | 仅 synthetic 软件验证；自动检查不能证明未查看测试结果调参 |
 | M6.1–M6.4 | TODO | 李磊/徐文杰/各自 | — | — | 整体验收和交付未开始 |
 
 M0 尚不整体标为 DONE，但李磊负责的 M0 开发与本机环境工作已完成。M0 当轮未创建业务测试；M1 新增 15 项测试，M2.1 含提交复核共新增 19 项。未创建课程数据、人工标注或实验指标，未修改 roadmap、原开发文档或徐文杰主责组件。M0 提交为 eb4c40f，M1 提交为 e097e69。用户随后授权验证 M2.1 并提交本地 Git，本次提交信息以 Git 历史为准，未推送远端。
@@ -39,7 +40,7 @@ M0 尚不整体标为 DONE，但李磊负责的 M0 开发与本机环境工作�
 
 当前主循环输出 predictions.csv、run.json、events.csv、annotated.mp4（或 .avi），通过真实 MotionJudge 产生动作状态。新运行不再写 raw_boxes.csv/tracked 视频/m1_run.json，历史结果不修改；原始面积可由 predictions 的 w*h 复算。因缺少 X 组件，输出明确为 motion_diagnostic，control_available=false、evaluation_eligible=false、control_value 留空；这仅是诊断扩展，不是完整正式结果契约。processing_ms 只计 tracker update 与 judge，排除 I/O/绘制/等待，首帧留空；缺少 control 耗时不能称为完整算法 FPS。--eval 仍拒绝，R/控件/完整 overlay 待 M2.3，不将 M3 整体标为完成。
 
-后续任务：X 的 widgets/overlay 到位后推进 M2.3/M2.4，补齐真实 control_value、control 耗时与 R 事件，解除诊断限制后验收完整 M3.2/M3.3；真实短片提供后补 M1.2。M4.2 清洗工具与 M5.1 评估核心已完成；下一步在 X 组件到位后补齐 M2.3 及完整 M3，个人数据就绪后再开展 M5.3/M5.4。固定接口以 roadmap 4.1 为准；第二台设备问题只影响对应验收项。
+后续任务：X 的 widgets/overlay 到位后推进 M2.3/M2.4，补齐真实 control_value、control 耗时与 R 事件，解除诊断限制后验收完整 M3.2/M3.3；真实短片提供后补 M1.2。M4.2、M5.1 与 M5.4 自动检查已完成；个人数据就绪后开展 M5.3，再用 --audit 核验本人正式实验并人工审核调参历史。固定接口以 roadmap 4.1 为准；第二台设备问题只影响对应验收项。
 
 M3.1 验证（2026-11-17）：ResultWriter 使用上下文管理释放 CSV/video，逐帧成对写出，按契约校验首帧、LOST/UNKNOWN 空值及连续索引；事件即使为空也保留表头；run.json 保存配置快照、版本及可取得的 Git HEAD/工作区修改状态，不把 HEAD 冒充未提交代码版本。正常结束须显式 finish，默认退出为 interrupted；完成前实际解码视频，失败不会标 completed。支持 UTF-8 BOM CSV、JSON 非有限值转 null，非空目录拒绝覆盖。main.py 和 X 模块未改动，未生成真实个人成果。用户随后授权复核并提交本地 Git，提交标识以 Git 历史为准，不推送远端。
 
@@ -85,3 +86,17 @@ M4.2 提交前复核（2026-11-17）：Codex 对照契约审查实现、9 项新
 
 
 M5.1 提交前复核（2026-11-17）：Codex 对照契约复核评估实现、variant 接入、14 项新增测试和文档，未发现阻塞本次提交的问题；重新执行全量 74 项 unittest、pip check、默认环境 API 检查及 evaluate.py/main.py --help，全部通过。证据另存 .local/m51-precommit-20261117-161408/，保留旧报告。未修改依赖或环境，未新增实拍、学生本人或第二台 Windows 验收。
+
+## baseline/improved 配置与 M5.4 自动检查（2026-11-17）
+
+开发人员：李磊（lilei）。main.variant_config 复用完整配置校验，先校验 improved 的 window_s＋confirm_s 共同预热预算，再复制字典并仅覆盖 baseline 的 ema_alpha=1.0、confirm_s=0.0。两份默认 JSON 不改值，不创建未经实拍调参的“已冻结”个人配置。
+
+evaluate.py --audit 要求 --student 与 --frozen-config（保留的 improved JSON），读取批次直接子目录的 run/summary，重读预测/真值并实际解码源和输出视频。拒绝诊断、不完整、交互重置、未知来源、非本人任务或 tune 运行；复算结果必须与 summary 全部字段一致。存在 aggregate.json 时也必须与重新汇总结果一致。
+
+每个测试 clean_id 必须恰有 baseline/improved 两次运行，覆盖 cleaning_log 的全部 completed 测试素材；配置须分别等于冻结配置及其 baseline 派生值。成对比较输入路径、ROI、尺寸、FPS、全片动作真值、实际评分帧索引及抽查框，防止相同分母掩盖不同评分集合。输出 audit.json 含逐视频评分索引、配置和数据表 SHA-256、按场景/总体的计数汇总、实际配对数及是否达到计划 7 对。已有报告拒绝覆盖。
+
+检查整个个人 manifest 的 raw_id、owner、split、原片路径及内容 SHA-256；同一路径或完全相同内容跨 tune/test 即拒绝。clean 继承 raw 的划分，重复 clean_id、失败清洗或未知 raw_id 拒绝。原片必须可读；不会根据文件名猜场景。自动检查不能发现所有重新编码/裁剪的同源片段，也不能证明冻结发生于测试之前或人工只在 tune 调参，这些仍需人工记录核验。
+
+证据 .local/m54-20261117-161711/：82 项 unittest（新增 8 项）、pip check、默认环境 API、main.py/evaluate.py --help、git diff --check 通过。测试均为临时 synthetic fixture，无个人课程素材、真值或正式指标；没有改动 X 主责文件，没有提交或推送。
+
+M5.4 自动检查提交前复核（2026-11-17）：Codex 审查配置派生、成对审计、8 项新增测试及文档边界，未发现阻塞本次提交的问题；重新执行全量 82 项 unittest、pip check、默认环境 API 检查及 main.py/evaluate.py --help，全部通过。证据另存 .local/m54-precommit-20261117-162314/，保留旧报告。未修改依赖或环境，未新增实拍、学生本人或第二台 Windows 验收。

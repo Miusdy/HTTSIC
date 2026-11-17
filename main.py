@@ -58,6 +58,15 @@ def load_config(task, path=None, variant="improved"):
     path = path or Path(__file__).resolve().parent / "config" / f"{task}.json"
     with Path(path).open(encoding="utf-8") as stream:
         config = json.load(stream)
+    return variant_config(config, variant)
+
+
+def variant_config(config, variant="improved"):
+    """Validate the improved source, then derive an independent effective snapshot.
+
+    Validate before baseline overrides so an insufficient shared warmup cannot
+    be hidden by confirm_s=0. The input dictionary is never changed.
+    """
     if not isinstance(config, dict):
         raise ValueError("Configuration must be a JSON object")
     expected = {"resize_width", "mirror", "window_s", "ema_alpha", "confirm_s",
@@ -81,6 +90,7 @@ def load_config(task, path=None, variant="improved"):
             raise ValueError(f"{name} must be a finite positive number (not a boolean)")
     if variant not in ("baseline", "improved"):
         raise ValueError("Unknown variant")
+    config = dict(config)
     if variant == "baseline":
         config.update(ema_alpha=1.0, confirm_s=0.0)
     return config
