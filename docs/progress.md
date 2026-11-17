@@ -1,6 +1,6 @@
 # 开发进度
 
-更新：2026-11-17（Asia/Shanghai）。开发人员：李磊（lilei）。本轮按用户授权完成 M3.3 不依赖实拍与 X 组件的成对重跑验收（M3.3-CORE DONE）；完整控件结果验收保持 BLOCKED_EXTERNAL。开发基线 50e7ccf；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。真实短片及 widgets/overlay 仍缺；AI 实际辅助见 docs/contributions.md。
+更新：2026-11-17（Asia/Shanghai）。开发人员：李磊（lilei）。本轮完成 M4.2 独立清洗工具与 synthetic 验证，状态 DONE；开发基线 f59a2bc；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。没有个人视频样本及 X 组件，相关实拍、控件集成和个人数据任务保持外部依赖；AI 实际辅助见 docs/contributions.md。
 
 下表保留全项目进度便于交接，不表示本工作线负责全部任务。当前执行范围为 `[L]`、`[P:李磊]` 和联合任务中的李磊部分；徐文杰组件作为协作依赖跟踪。
 
@@ -24,7 +24,9 @@
 | M3.2-CORE | DONE | 李磊 | main.py 接入 MotionJudge/ResultWriter，真实状态、ROI/配置/版本、退出事件、异常阶段 | 两任务真实 tracker 闭环；注入框配合真实 judge 的动作/重预热；退出/故障检查 | 控件值明确留空，evaluation_eligible=false；仅完成不依赖 X 的部分 |
 | M3.3 | BLOCKED_EXTERNAL | 李磊 | 诊断成对重跑已完成，见 M3.3-CORE | 51 项 unittest 通过；docs/acceptance.md | 完整 control_value/overlay/R 结果重跑待 M2.3；实拍效果另归 M1.2 |
 | M3.3-CORE | DONE | 李磊 | tests/test_pipeline.py：两种真实 tracker 独立进程成对重跑、复用已保存 ROI/配置、完整结果防覆盖 | .local/m33-20261117-103641/unittest.txt；每次 18 行预测/18 帧解码，坐标/索引/时间戳一致，原文件哈希不变 | 仅 synthetic motion_diagnostic 软件验收，不是个人实验 |
-| M4.1–M4.3 | TODO | 徐文杰/李磊/各自 | — | — | 采集清洗工具及个人数据未开始 |
+| M4.1 | TODO | 徐文杰 | — | — | record.py、模板及采集指南待本人开发 |
+| M4.2 | DONE | 李磊 | prepare_data.py、tests/test_prepare_data.py：计划校验、裁剪/复制/排除、实际日志、原片只读 | 9 项新增测试，全量 60 项通过；.local/m42-20261117-160015/ | 仅 synthetic 软件验证；真实个人素材待提供 |
+| M4.3 | BLOCKED_EXTERNAL | 各自 | — | 用户明确暂无视频样本 | 待个人采集、清洗、划分及人工标注，不替徐文杰生成个人成果 |
 | M5.1–M5.4 | TODO | 李磊/徐文杰/各自 | — | — | 评估、绘图、正式实验未开始 |
 | M6.1–M6.4 | TODO | 李磊/徐文杰/各自 | — | — | 整体验收和交付未开始 |
 
@@ -34,7 +36,7 @@ M0 尚不整体标为 DONE，但李磊负责的 M0 开发与本机环境工作�
 
 当前主循环输出 predictions.csv、run.json、events.csv、annotated.mp4（或 .avi），通过真实 MotionJudge 产生动作状态。新运行不再写 raw_boxes.csv/tracked 视频/m1_run.json，历史结果不修改；原始面积可由 predictions 的 w*h 复算。因缺少 X 组件，输出明确为 motion_diagnostic，control_available=false、evaluation_eligible=false、control_value 留空；这仅是诊断扩展，不是完整正式结果契约。processing_ms 只计 tracker update 与 judge，排除 I/O/绘制/等待，首帧留空；缺少 control 耗时不能称为完整算法 FPS。--eval 仍拒绝，R/控件/完整 overlay 待 M2.3，不将 M3 整体标为完成。
 
-后续任务：X 的 widgets/overlay 到位后推进 M2.3/M2.4，补齐真实 control_value、control 耗时与 R 事件，解除诊断限制后验收完整 M3.2/M3.3；真实短片提供后补 M1.2。等待期间可在另行授权后推进 M4.2 独立清洗工具。固定接口以 roadmap 4.1 为准；第二台设备问题只影响对应验收项。
+后续任务：X 的 widgets/overlay 到位后推进 M2.3/M2.4，补齐真实 control_value、control 耗时与 R 事件，解除诊断限制后验收完整 M3.2/M3.3；真实短片提供后补 M1.2。M4.2 独立清洗工具已完成；等待期间可在另行授权后推进 M5.1 独立评估核心。固定接口以 roadmap 4.1 为准；第二台设备问题只影响对应验收项。
 
 M3.1 验证（2026-11-17）：ResultWriter 使用上下文管理释放 CSV/video，逐帧成对写出，按契约校验首帧、LOST/UNKNOWN 空值及连续索引；事件即使为空也保留表头；run.json 保存配置快照、版本及可取得的 Git HEAD/工作区修改状态，不把 HEAD 冒充未提交代码版本。正常结束须显式 finish，默认退出为 interrupted；完成前实际解码视频，失败不会标 completed。支持 UTF-8 BOM CSV、JSON 非有限值转 null，非空目录拒绝覆盖。main.py 和 X 模块未改动，未生成真实个人成果。用户随后授权复核并提交本地 Git，提交标识以 Git 历史为准，不推送远端。
 
@@ -51,3 +53,16 @@ M3.2 提交前复核（2026-11-17）：Codex 审查主循环、存储扩展与�
 新增 2 项回归测试，全量 51 项通过。同一 18 帧、29.97 FPS synthetic 视频分别经 KCF/MP4 和 CSRT/AVI 各运行两次；第二次从首次 run.json 复用 ROI 与生效配置。验证 640×480 → 320×240 后的首框坐标、全部连续索引和源时间、逐帧输出解码数量，以及两次观察字段一致。另对完整结果重跑，检查输入未打开且四个结果文件 SHA-256 不变。业务实现无需改动；完成的是可复现验证，不扩展功能范围。环境/CLI 检查通过，证据见同目录。完整控件重跑、实拍、第二台 Windows 和学生本人验收仍待完成。
 
 M3.3 提交前复核（2026-11-17）：51 项 unittest、pip check、默认环境 API 与 CLI 帮助再次通过；证据另存 `.local/m33-precommit-20261117-103912/`。差异与提交范围检查通过，未发现阻塞本轮提交的问题。完整控件集成及实拍等外部验收边界不变。
+
+
+## M4.2 独立清洗工具（2026-11-17）
+
+开发人员：李磊（lilei）。prepare_data.py 读取个人 manifest.csv 与独立 cleaning_plan.csv；整批预检字段、owner、raw 路径、ID 唯一性（含 Windows 大小写）、操作、时间和理由后再写出。同一 raw 路径不允许挂多个 ID，所有裁剪继承同一 manifest 的 split，不生成或改写划分。原始文件始终只读，输出及已记录 clean_id 拒绝覆盖。
+
+trim_resize 使用 start_s <= frame_idx/fps < end_s，源 FPS、宽 640、复用 video_io 等比例缩放与偶数尺寸处理；实际解码全片并核对输出帧数、尺寸和 FPS 后才标 completed。copy 全片字节复制，保留源扩展名及尺寸（AVI 不伪装成 MP4），因此是 roadmap 通用 clean/<id>.mp4 命名对原样复制的明确例外；trim_resize 仍固定 MP4。exclude 仅记 excluded，不生成视频或删除原片，未测量值留空。计划理由由人工填写，仅用于素材质量及准备/结束阶段，工具要求非空但不能自动判断理由是否真实，不得以算法效果筛除困难样本。
+
+cleaning_log.csv 以 UTF-8 BOM 追加，每条含 operator 和实际 FPS/尺寸/帧数，绝不使用 manifest 的预计值替代测量。处理中异常写 failed 并停止后续项目；已完成项目和失败部分产物保留，失败 ID 也拒绝自动重用。failed 行的 output_frames 为已提交 writer 的帧数，不能当作核验成功的完整视频；copy 在复制/核验失败时不声称已完成的帧数。程序错误保留 traceback，资源在 finally 中释放。预检失败不创建输出或日志。
+
+9 项新增测试＋既有 51 项全量通过；证据 .local/m42-20261117-160015/。未修改 X 主责组件、模板、指南或 README；未生成个人数据、标签或正式指标，未提交/推送。
+
+M4.2 提交前复核（2026-11-17）：Codex 对照契约审查实现、9 项新增测试和文档，未发现阻塞本次提交的问题；重新执行全量 60 项 unittest、pip check、默认环境 API 检查及 prepare_data.py --help，全部通过。证据另存 .local/m42-precommit-20261117-160257/，旧报告保留。未修改依赖或环境，未新增实拍、GUI、第二台 Windows 或学生本人验收。

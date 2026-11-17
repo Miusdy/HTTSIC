@@ -165,3 +165,25 @@ M3.2 提交前复核（2026-11-17）：49 项测试、pip check、默认环境�
 所有测试素材/运行结果均在 TemporaryDirectory 中自动清理，持久日志仅存于被忽略的 .local。没有实拍样本、人工真值、正式指标或真实性能结论；没有重新进行 GUI、摄像头、第二台 Windows 或学生本人验收。X 组件接入后仍需对实际 control_value、control 耗时、overlay 与 R 生命周期重新验收完整输出，不能仅去掉诊断标记。
 
 M3.3 提交前复核（2026-11-17）：51 项 unittest、pip check、默认环境 API 检查和 main.py --help 再次通过；证据另存 `.local/m33-precommit-20261117-103912/`。未改变依赖或环境，未新增实拍、GUI、第二台 Windows 或学生本人验收。
+
+## M4.2 清洗工具软件验收（2026-11-17）
+
+开发人员：李磊（lilei）。Codex 实际执行验证，未记录李磊本人验收。M4.2 DONE；M4 整体及个人 raw→clean→annotation 对应关系仍未完成。
+
+命令：点源 `.local/use-environment.ps1` 后运行 `& $ProjectPython -m unittest discover -s tests -v`、`& $ProjectPython prepare_data.py --help`、`& $ProjectPython -m pip check`、默认环境检查。60 项测试通过（原 51＋新增 9），CLI/环境检查通过，证据 `.local/m42-20261117-160015/`（unittest.txt、help.txt、pip-check.txt、environment.json、environment.txt）。
+
+- 临时 synthetic 源片为 80×60、10 FPS、10 帧 MJPG，各帧具有不同亮度；[0.2,0.5) 实际输出 3 帧 MP4，尺寸 640×480、FPS 10，并通过独立逐帧亮度检查验证取第 2、3、4 帧。
+- 故意将 fixture manifest 的 FPS/帧数/宽度写成 999；日志仍记录真实读写值。copy 保留 .avi、80×60、10 帧且字节完全相同；exclude 仅记日志。原片前后字节一致。
+- 非法时间/NaN/操作/缺理由/缺 raw_id、重复 clean_id（含大小写）、owner 不匹配、跨个人路径、绝对路径、同源多 ID、错误 CSV 表头在预检拒绝。
+- 已记录 ID 和无日志的同名产物均拒绝覆盖；追加日志保持旧记录；不允许把实际日志当计划。空选区和超出实际片长记录 failed；writer 故障释放输入，核验阶段注入 TypeError 留 traceback，停止后续条目。
+
+实际使用（待本人 manifest 和计划就绪）：
+
+```powershell
+. .\.local\use-environment.ps1
+& $ProjectPython prepare_data.py --student lilei --plan data/lilei/cleaning_plan.csv
+```
+
+CSV 字段按 roadmap 5.2/5.3，manifest 路径相对仓库且须位于本人 raw 内。trim_resize 要求有限起止时间；copy 时间留空，保留源扩展名；exclude 可留空或填有效区间，但排除的是该计划项，不删除原片。所有 clean_id 必须非空且唯一。失败日志和部分输出保留供检查，不自动重跑覆盖；修正前应人工检查失败原因及产物。仅合成软件验证，没有实拍、人工真值、GUI、摄像头、第二台 Windows 或学生本人验收结论。
+
+M4.2 提交前复核（2026-11-17）：Codex 对照契约审查实现、9 项新增测试和文档，未发现阻塞本次提交的问题；重新执行全量 60 项 unittest、pip check、默认环境 API 检查及 prepare_data.py --help，全部通过。证据另存 .local/m42-precommit-20261117-160257/，旧报告保留。未修改依赖或环境，未新增实拍、GUI、第二台 Windows 或学生本人验收。
