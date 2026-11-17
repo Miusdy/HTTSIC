@@ -1,6 +1,6 @@
 # 开发进度
 
-更新：2026-11-17（Asia/Shanghai）。开发人员：李磊（lilei）。本轮完成 M4.2 独立清洗工具与 synthetic 验证，状态 DONE；开发基线 f59a2bc；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。没有个人视频样本及 X 组件，相关实拍、控件集成和个人数据任务保持外部依赖；AI 实际辅助见 docs/contributions.md。
+更新：2026-11-17（Asia/Shanghai）。开发人员：李磊（lilei）。本轮完成 M5.1 独立评估校验、指标与批次汇总，状态 DONE；开发基线 046cb6d；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。全量 74 项测试通过。没有个人视频样本及 X 组件，实拍、控件集成、绘图和个人正式实验仍未完成；AI 实际辅助见 docs/contributions.md。
 
 下表保留全项目进度便于交接，不表示本工作线负责全部任务。当前执行范围为 `[L]`、`[P:李磊]` 和联合任务中的李磊部分；徐文杰组件作为协作依赖跟踪。
 
@@ -27,16 +27,19 @@
 | M4.1 | TODO | 徐文杰 | — | — | record.py、模板及采集指南待本人开发 |
 | M4.2 | DONE | 李磊 | prepare_data.py、tests/test_prepare_data.py：计划校验、裁剪/复制/排除、实际日志、原片只读 | 9 项新增测试，全量 60 项通过；.local/m42-20261117-160015/ | 仅 synthetic 软件验证；真实个人素材待提供 |
 | M4.3 | BLOCKED_EXTERNAL | 各自 | — | 用户明确暂无视频样本 | 待个人采集、清洗、划分及人工标注，不替徐文杰生成个人成果 |
-| M5.1–M5.4 | TODO | 李磊/徐文杰/各自 | — | — | 评估、绘图、正式实验未开始 |
+| M5.1 | DONE | 李磊 | evaluate.py、tests/test_evaluate.py；main.py 的 variant/生效配置记录 | 新增 14 项，全量 74 项测试通过；.local/m51-20261117-160540/unittest.txt | 仅软件及 synthetic fixture 验证；现有诊断结果仍不可正式评估 |
+| M5.2 | TODO | 徐文杰 | — | — | plots 待本人实现；本轮只输出数值 JSON |
+| M5.3 | BLOCKED_EXTERNAL | 各自 | — | 无个人素材/人工标注，控件组件未到位 | 李磊仅负责本人调参/正式实验，不生成徐文杰个人成果 |
+| M5.4 | TODO | 李磊 | M5.1 已提供计数汇总及分组基础 | 尚未执行正式成对实验审计 | 待成对结果核对评分集合、ROI/冻结配置及调参测试泄漏 |
 | M6.1–M6.4 | TODO | 李磊/徐文杰/各自 | — | — | 整体验收和交付未开始 |
 
 M0 尚不整体标为 DONE，但李磊负责的 M0 开发与本机环境工作已完成。M0 当轮未创建业务测试；M1 新增 15 项测试，M2.1 含提交复核共新增 19 项。未创建课程数据、人工标注或实验指标，未修改 roadmap、原开发文档或徐文杰主责组件。M0 提交为 eb4c40f，M1 提交为 e097e69。用户随后授权验证 M2.1 并提交本地 Git，本次提交信息以 Git 历史为准，未推送远端。
 
-配置说明：两份 JSON 保留 roadmap 4.3 的 12 个公共字段与默认值，由 CLI --task 选择。M2.1 将 load_io_config 更名为 load_config，校验完整字段、数值类型/范围、编码组合，以及 eval_warmup_s 至少覆盖 window_s＋confirm_s。baseline 覆盖与 --variant 留待后续实验入口，未进行实拍调参。
+配置说明：两份 JSON 保留 roadmap 4.3 的 12 个公共字段与默认值，由 CLI --task 选择。M2.1 将 load_io_config 更名为 load_config，校验完整字段、数值类型/范围、编码组合，以及 eval_warmup_s 至少覆盖 window_s＋confirm_s。M5.1 已增加 --variant baseline|improved（默认 improved）；baseline 仅覆盖 ema_alpha=1.0、confirm_s=0.0，保持共同 eval_warmup_s 并保存最终配置。未进行实拍调参。
 
 当前主循环输出 predictions.csv、run.json、events.csv、annotated.mp4（或 .avi），通过真实 MotionJudge 产生动作状态。新运行不再写 raw_boxes.csv/tracked 视频/m1_run.json，历史结果不修改；原始面积可由 predictions 的 w*h 复算。因缺少 X 组件，输出明确为 motion_diagnostic，control_available=false、evaluation_eligible=false、control_value 留空；这仅是诊断扩展，不是完整正式结果契约。processing_ms 只计 tracker update 与 judge，排除 I/O/绘制/等待，首帧留空；缺少 control 耗时不能称为完整算法 FPS。--eval 仍拒绝，R/控件/完整 overlay 待 M2.3，不将 M3 整体标为完成。
 
-后续任务：X 的 widgets/overlay 到位后推进 M2.3/M2.4，补齐真实 control_value、control 耗时与 R 事件，解除诊断限制后验收完整 M3.2/M3.3；真实短片提供后补 M1.2。M4.2 独立清洗工具已完成；等待期间可在另行授权后推进 M5.1 独立评估核心。固定接口以 roadmap 4.1 为准；第二台设备问题只影响对应验收项。
+后续任务：X 的 widgets/overlay 到位后推进 M2.3/M2.4，补齐真实 control_value、control 耗时与 R 事件，解除诊断限制后验收完整 M3.2/M3.3；真实短片提供后补 M1.2。M4.2 清洗工具与 M5.1 评估核心已完成；下一步在 X 组件到位后补齐 M2.3 及完整 M3，个人数据就绪后再开展 M5.3/M5.4。固定接口以 roadmap 4.1 为准；第二台设备问题只影响对应验收项。
 
 M3.1 验证（2026-11-17）：ResultWriter 使用上下文管理释放 CSV/video，逐帧成对写出，按契约校验首帧、LOST/UNKNOWN 空值及连续索引；事件即使为空也保留表头；run.json 保存配置快照、版本及可取得的 Git HEAD/工作区修改状态，不把 HEAD 冒充未提交代码版本。正常结束须显式 finish，默认退出为 interrupted；完成前实际解码视频，失败不会标 completed。支持 UTF-8 BOM CSV、JSON 非有限值转 null，非空目录拒绝覆盖。main.py 和 X 模块未改动，未生成真实个人成果。用户随后授权复核并提交本地 Git，提交标识以 Git 历史为准，不推送远端。
 
@@ -66,3 +69,19 @@ cleaning_log.csv 以 UTF-8 BOM 追加，每条含 operator 和实际 FPS/尺寸/
 9 项新增测试＋既有 51 项全量通过；证据 .local/m42-20261117-160015/。未修改 X 主责组件、模板、指南或 README；未生成个人数据、标签或正式指标，未提交/推送。
 
 M4.2 提交前复核（2026-11-17）：Codex 对照契约审查实现、9 项新增测试和文档，未发现阻塞本次提交的问题；重新执行全量 60 项 unittest、pip check、默认环境 API 检查及 prepare_data.py --help，全部通过。证据另存 .local/m42-precommit-20261117-160257/，旧报告保留。未修改依赖或环境，未新增实拍、GUI、第二台 Windows 或学生本人验收。
+
+
+## M5.1 独立评估与批次汇总（2026-11-17）
+
+开发人员：李磊（lilei）。evaluate.py 提供 --run/--labels/可选 --bbox-gt 与 --aggregate；不依赖 plots/widgets/overlay。单次生成 summary.json，批次读取直接子目录的 summary.json 生成 aggregate.json，已有目标文件拒绝覆盖。没有实现或修改徐文杰主责文件。
+
+评估前检查 completed＋eof、视频输入、student/task、显式 variant、配置预热、首框/ROI、连续完整预测及时间戳、标签全片覆盖与 clean_id、无 reset/reset_cancelled/quit、实际控件值。读取源视频并按相同缩放检查坐标尺寸/帧数/FPS，实际解码 annotated 视频，不能仅信任元数据帧数。当前 motion_diagnostic/evaluation_eligible=false 明确拒绝；--eval 保持原有拒绝，不能用本轮 variant 接入绕开控件依赖。
+
+准确率/召回/3×5 混淆矩阵仅排除固定起始预热及 UNSCORABLE，后续 UNKNOWN/LOST 计错。API 失败率以非空 tracker_ok 为分母，框无效比例以全部帧为分母；均不是定位准确率。可见抽查框独立评分，跟踪失败 IoU=0，不可见框单独计数。算法 FPS=1000×有效计时帧数/总 processing_ms，首帧排除。保留各项分子/分母、宏平均参与类别数、预热/不可评分及其重叠的计数；零分母为 null，JSON 不写 NaN。
+
+批次按 student/task/variant 隔离，按视频、场景＋split、总体输出；用充分统计量累加重算总体率和 FPS，拒绝重复视频、缺 summary 或不一致计数。总体包含批次提供的全部 split，并明确提示应选场景＋split 查看测试集结果。场景/split 只关联个人 manifest/cleaning_log；缺关联时为 null 并警告，矛盾关联报错，不猜文件名。批次功能不等同于 M5.4 的成对评分集合/冻结配置及划分泄漏审计。
+
+14 项新增测试＋60 项回归全部通过，证据 .local/m51-20261117-160540/。所有新视频、标签、抽查框和指标均为临时 synthetic 软件 fixture，自动清理；没有个人实拍或人工真值。完整课程实验、绘图、控件联调及第二台机器仍待完成，未提交或推送。
+
+
+M5.1 提交前复核（2026-11-17）：Codex 对照契约复核评估实现、variant 接入、14 项新增测试和文档，未发现阻塞本次提交的问题；重新执行全量 74 项 unittest、pip check、默认环境 API 检查及 evaluate.py/main.py --help，全部通过。证据另存 .local/m51-precommit-20261117-161408/，保留旧报告。未修改依赖或环境，未新增实拍、学生本人或第二台 Windows 验收。

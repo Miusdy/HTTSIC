@@ -187,3 +187,35 @@ M3.3 提交前复核（2026-11-17）：51 项 unittest、pip check、默认环�
 CSV 字段按 roadmap 5.2/5.3，manifest 路径相对仓库且须位于本人 raw 内。trim_resize 要求有限起止时间；copy 时间留空，保留源扩展名；exclude 可留空或填有效区间，但排除的是该计划项，不删除原片。所有 clean_id 必须非空且唯一。失败日志和部分输出保留供检查，不自动重跑覆盖；修正前应人工检查失败原因及产物。仅合成软件验证，没有实拍、人工真值、GUI、摄像头、第二台 Windows 或学生本人验收结论。
 
 M4.2 提交前复核（2026-11-17）：Codex 对照契约审查实现、9 项新增测试和文档，未发现阻塞本次提交的问题；重新执行全量 60 项 unittest、pip check、默认环境 API 检查及 prepare_data.py --help，全部通过。证据另存 .local/m42-precommit-20261117-160257/，旧报告保留。未修改依赖或环境，未新增实拍、GUI、第二台 Windows 或学生本人验收。
+
+
+## M5.1 评估软件验收（2026-11-17）
+
+开发人员：李磊（lilei）。本轮由 Codex 执行，未记录学生本人手动验收。全部新素材和标签为临时 synthetic fixture，不是手部实拍、人工真值、个人正式实验或徐文杰个人成果。
+
+| 验证 | 实际结果 |
+|---|---|
+| 手算指标 | 1 正确＋1 错误＋1 LOST＝1/3；失败列保留；后续 UNKNOWN 计错；缺类别/零分母为 null；预热与 UNSCORABLE 重叠不重复扣除 |
+| 失败率与计时 | API 分母排除首帧；框无效比例独立；FPS 按总计时/帧数计算，零总耗时为 null |
+| 抽查 IoU | 完全重合 1、不交 0、半幅平移 1/3、失败预测 0；不可见单计，重复框/不可见但有坐标报错 |
+| 输入完整性 | 缺帧/重复帧、时间戳错位、非有限值、标签空洞/重叠/不完整/错 ID/错任务均拒绝 |
+| 正式运行门槛 | 不完整、诊断、禁评、错误 owner/task/variant、缺控件、reset/取消 reset/quit 被拒绝；首框与保存 ROI 一致 |
+| 实际视频核对 | 两种 task 的文件契约经真实 synthetic AVI 编解码通过；源视频/输出视频帧数不符均拒绝；不只读取 CAP_PROP_FRAME_COUNT |
+| 数据来源 | manifest/cleaning_log 正确关联场景及 split；缺关联为 null＋警告，冲突路径拒绝 |
+| 批次汇总 | 分组隔离 baseline/improved，保留场景＋split；不同长度的 1/3 与 1/1 合并为 2/4；不等计时按总耗时汇总；重复视频/缺 summary/错计数拒绝 |
+| CLI 与保护 | evaluate.py/main.py --help 通过；单次 summary 与批次 aggregate JSON 可生成；拒绝覆盖已有 summary；本轮不产生图表 |
+| variant | 两个 task 的 baseline 仅改 alpha/confirm，预热不变；主入口写出 variant 和生效配置，evaluation_eligible 仍为 false，--eval 仍拒绝 |
+
+命令：点源本机配置后执行 `& $ProjectPython -m unittest discover -s tests -v`，74 项全部通过（原 60＋新增 14）；证据 .local/m51-20261117-160540/unittest.txt。同目录保存环境及两个 --help 日志。
+
+使用接口（以下是待真实合格结果就绪后的命令格式，并非已完成课程实验）：
+
+```powershell
+& $ProjectPython evaluate.py --run results/lilei/<run_id> --labels data/lilei/annotations/<labels.csv> --bbox-gt data/lilei/annotations/<bbox_gt.csv>
+& $ProjectPython evaluate.py --aggregate results/lilei/<batch_directory>
+```
+
+路径占位符需替换为实际路径；批次目录下直接放各运行目录。summary.json/aggregate.json 保留数值、计数和分组；没有 bbox-gt 时 IoU 分母为 0、值 null。若需重新评估，先人工保留/移走旧 summary，工具不会静默覆盖。plots 留给 M5.2；现有诊断运行不能正式评估，待 M2.3 完整控件与计时集成后再运行。正式 baseline/improved 的相同 ROI、共同评分集合、冻结配置及调参测试泄漏审计属于 M5.4，本轮未声称完成。
+
+
+M5.1 提交前复核（2026-11-17）：Codex 对照契约复核评估实现、variant 接入、14 项新增测试和文档，未发现阻塞本次提交的问题；重新执行全量 74 项 unittest、pip check、默认环境 API 检查及 evaluate.py/main.py --help，全部通过。证据另存 .local/m51-precommit-20261117-161408/，保留旧报告。未修改依赖或环境，未新增实拍、学生本人或第二台 Windows 验收。

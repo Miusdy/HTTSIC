@@ -29,6 +29,7 @@ def parse_args(argv=None):
     source.add_argument("--camera", type=int)
     source.add_argument("--video", type=Path)
     parser.add_argument("--config", type=Path, help="Defaults to config/<task>.json")
+    parser.add_argument("--variant", choices=("baseline", "improved"), default="improved")
     parser.add_argument("--out", type=Path, required=True, help="New or empty output directory")
     parser.add_argument("--roi", type=int, nargs=4, metavar=("X", "Y", "W", "H"),
                         help="ROI in resized, non-mirrored coordinates; otherwise select interactively")
@@ -50,7 +51,7 @@ def parse_args(argv=None):
     return args
 
 
-def load_config(task, path=None):
+def load_config(task, path=None, variant="improved"):
     """Load the complete roadmap configuration before opening inputs or outputs."""
     if task not in ("kcf", "csrt"):
         raise ValueError(f"Unknown task: {task}")
@@ -78,14 +79,18 @@ def load_config(task, path=None):
         value = config[name]
         if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be a finite positive number (not a boolean)")
+    if variant not in ("baseline", "improved"):
+        raise ValueError("Unknown variant")
+    if variant == "baseline":
+        config.update(ema_alpha=1.0, confirm_s=0.0)
     return config
 
 
 def run(args):
-    config = load_config(args.task, args.config)
+    config = load_config(args.task, args.config, args.variant)
     metadata = make_run_metadata(student=args.student, task=args.task, config=config,
                                  video=args.video, camera=args.camera)
-    metadata.update(stage="M3.2", output_profile="motion_diagnostic", control_available=False,
+    metadata.update(variant=args.variant, stage="M3.2", output_profile="motion_diagnostic", control_available=False,
                     evaluation_eligible=False, pending_components=["widgets", "overlay"],
                     processing_scope="tracker_update_and_motion", phase="input_open")
     with ResultWriter(args.out, metadata) as result:

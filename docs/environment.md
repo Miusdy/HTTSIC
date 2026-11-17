@@ -164,3 +164,11 @@ M3.3 提交前复核（2026-11-17）：51 项 unittest、pip check、默认环�
 开发人员：李磊（lilei）。Codex 点源本机配置，核对解释器/user site，执行 pip check 和默认 tracker API 检查，仍为 CPython 3.14.10 x64、唯一桌面 contrib 4.14.0.94、NumPy 2.5.4、matplotlib 3.11.2；无依赖冲突。证据 `.local/m42-20261117-160015/`。没有安装/升级包或修改环境；清洗工具在临时 synthetic AVI/MP4 上实际编解码验证通过，未新增 GUI、真实摄像头或第二台机器验收。
 
 M4.2 提交前复核（2026-11-17）：Codex 对照契约审查实现、9 项新增测试和文档，未发现阻塞本次提交的问题；重新执行全量 60 项 unittest、pip check、默认环境 API 检查及 prepare_data.py --help，全部通过。证据另存 .local/m42-precommit-20261117-160257/，旧报告保留。未修改依赖或环境，未新增实拍、GUI、第二台 Windows 或学生本人验收。
+
+
+## M5.1 环境复核（2026-11-17）
+
+开发人员：李磊（lilei）。Codex 点源现有 .local/use-environment.ps1，核对解释器/user site，执行 pip check 和默认环境 API 检查；仍为 CPython 3.14.10 x64、唯一桌面 contrib 4.14.0.94、NumPy 2.5.4、matplotlib 3.11.2，无依赖冲突。证据 .local/m51-20261117-160540/environment.json、python.txt、pip-check.txt。evaluate.py --help、main.py --help 和全量 74 项 unittest 通过。没有安装/升级依赖、修改环境或新增真实摄像头、GUI、第二台 Windows 验收。
+
+
+M5.1 提交前复核（2026-11-17）：Codex 对照契约复核评估实现、variant 接入、14 项新增测试和文档，未发现阻塞本次提交的问题；重新执行全量 74 项 unittest、pip check、默认环境 API 检查及 evaluate.py/main.py --help，全部通过。证据另存 .local/m51-precommit-20261117-161408/，保留旧报告。未修改依赖或环境，未新增实拍、学生本人或第二台 Windows 验收。
