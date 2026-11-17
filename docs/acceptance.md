@@ -10,7 +10,7 @@
 - 画面只绘制 M1 框与诊断文字 INIT/TRACKING/LOST；复制后绘制，原帧交给 tracker。TRACKING 只表示 API 成功且框有效，不表示定位正确；没有 LEFT/RIGHT 等动作标签。
 - raw_boxes.csv 为 UTF-8 BOM，包含 frame_idx、timestamp_s、tracker_ok、bbox_valid、x/y/w/h、area；首帧 tracker_ok 留空，失败观测的框与面积留空。bbox_valid 独立记录框几何有效性，不能用它代替 tracker_ok。
 - tracked.mp4（配置 MJPG/.avi 时为 tracked.avi）一处理帧写一帧，正常 EOF/Q 后关闭再逐帧读回核对数量、尺寸和 FPS。m1_run.json 记录参数、ROI、计数和结束状态；视频 Q 为 interrupted/quit，首次取消为 interrupted/roi_cancelled，输入/writer 等失败为 failed，键盘中断为 interrupted。
-- 以上是 M1 诊断输出，不能交给正式 evaluate。M2.1 的 MotionJudge 后续已实现并独立验证，见文末；主循环中的动作/控件/R 接入与 M3 的完整 run.json/predictions.csv/events.csv 仍待实现，当前 --eval 明确报错。没有接管 X 的 overlay/widgets/plots。
+- 以上是 M1 诊断输出，不能交给正式 evaluate。M2.1 的 MotionJudge 和 M3.1 的独立存储模块后续已实现并验证，见后文；主循环中的动作/控件/R 和 M3 存储接入仍待实现，当前 --eval 明确报错。没有接管 X 的 overlay/widgets/plots。
 
 ## 已执行的软件验证
 
@@ -99,3 +99,31 @@
 配置约束：resize_width 为不小于 2 的偶整数，mirror 必须 false；window_s、eval_warmup_s、两种阈值、两种速度均为正的有限数，0＜ema_alpha≤1，confirm_s≥0；数字字段不接受布尔值或字符串。eval_warmup_s≥window_s＋confirm_s；默认 0.3＋0.1 与 0.4 的浮点舍入不误拒绝。时间比较仅吸收 1e-12 秒的浮点舍入误差。
 
 M2.3 调用交接：`MotionJudge(task, config).update(bbox, timestamp_s, frame_width)` 返回 state/feature/ready；首帧必须播种历史。tracker API 失败时传 None（即使返回了看似有效的框），或调用 reset 并由主循环输出 LOST；不能把 API 成功等同定位正确。时间戳非负且同一历史内不倒退，reset 后可开始新时间序列。R 成功/取消都需重置判断历史及控制 dt，控件冻结、控件值保留和 ROI 暂停时间排除由后续主循环集成负责。baseline 配置覆盖、正式输出和实拍效果均未在本轮实现或验收。
+
+## M3.1 独立结果保存验收（2026-11-17）
+
+开发人员：李磊（lilei）。Codex 实现 result_io.py 和 tests/test_result_io.py，执行自动检查；未记录学生本人验收。main.py 仍为 M1 入口，本轮不接管 X 的组件，不扩展到 M3.2/M3.3 的主流程集成验收。
+
+实际执行 `-m unittest discover -s tests -v`：45 项通过（34 项既有＋11 项存储测试）；pip check、默认环境检查与 main.py --help 成功。证据另存 `.local/m31-20261117-102014/` 的 unittest.txt、pip-check.txt、environment.json、environment.txt、help.txt。没有重复 GUI/摄像头操作。所有视频为临时 synthetic 图像，测试结束自动清理；注入的状态、控件值和处理时间仅验证存储，不能作为算法性能、手部真值或课程指标。
+
+| 检查 | 实际结果 |
+|---|---|
+| CSV 与视频成对保存 | 两任务各用一种编码，mp4v/MP4 和 MJPG/AVI 实际写入并读回 5 帧；对应 5 行预测、0 起连续索引、0.1 秒间隔和实际尺寸；空格路径通过 |
+| 首帧、LOST 与恢复 | 首帧 tracker_ok/processing_ms 为空；API 失败与框无效分开记录；LOST 框/特征为空，恢复 UNKNOWN；布尔 flags 写为 0/1 |
+| 元信息 | 配置深复制、ROI、源 FPS、写出尺寸/FPS/codec、Python/OpenCV/NumPy/Windows/CPU、时间、Git HEAD/dirty；Git 不可用为 null；中文保留，NaN/Inf 转 JSON null |
+| 事件 | reset 含新 ROI；reset_cancelled/quit 的 ROI 留空；同帧可多个事件；无事件仍有 BOM 与表头；错误事件及未处理帧引用拒绝 |
+| 输入一致性 | 缺失/重复索引、倒退时间、非法首帧/状态/框/特征/耗时、尺寸不符均拒绝，校验先于写入 |
+| 输出保护和结束状态 | 非空目录保持原样；零帧不能 completed；视频 quit 不能 completed；模拟摄像头 quit 可 completed；未显式 finish 为 interrupted/not_finalized |
+| 故障释放 | writer 打开/写入失败、解码不匹配均报错；TypeError 与 KeyboardInterrupt 向上传播；资源关闭、状态落盘；异常前已有 1 帧可实际解码 |
+
+交接接口（库模块，无独立 CLI）：
+
+- `make_run_metadata(student=..., task=..., config=..., video=...或camera=...)` 建立运行快照；传入最终生效配置，不在存储层决定 baseline 覆盖。
+- 在 `with ResultWriter(output, metadata) as result:` 内打开输入和初始化 ROI，更新 `result.report['initial_roi']`、`source_fps` 等实际元信息，再 `open_video((width, height), fps)`。取消首帧 ROI 可直接 `finish('interrupted', 'roi_cancelled')`，保留空 CSV，不制造视频。
+- `write_frame(row, canvas)` 要求完整 PREDICTION_FIELDS，未知值用 None；canvas 是上层已绘制的 BGR uint8 副本。存储层不产生动作、控件值或性能耗时，不绘制、不接触 tracker。
+- 已保存当前帧后调用 `write_event(frame_idx, timestamp_s, event, roi=None)`；上层负责真实事件发生顺序和源时间。`finish(status, stop_reason)` 释放文件并逐帧解码，之后不能继续写入。
+- EOF 的真实性由输入主循环判断，存储层不能单独证明源片已完整读取；写出错误可能留下部分 CSV/视频，但不会被标为完整。M3.3/M5 仍须核对源帧完整性。run.json 通过临时文件替换，运行中记录的 processed_frames 在结束时更新，不提供断电恢复承诺。
+
+剩余边界：M2.3 的真实动作/控件/overlay/R 集成、M3.2 的业务生命周期与 M3.3 的同源同 ROI 重跑尚待完成；没有正式评估运行、实拍验收或第二台 Windows 结论。
+
+提交前复核：2026-11-17 用户授权检查后提交；Codex 重新执行 45 项 unittest，全部通过，pip check、默认环境检查与 --help 也通过。新证据 `.local/m31-precommit-20261117-102304/`；没有新增实拍、GUI 或人工验收结论。

@@ -140,3 +140,9 @@ M1 业务窗口已通过 Computer Use 在 Windows 上用 synthetic 视频实际�
 开发人员：李磊（lilei）。Codex 点源现有本机配置，核对解释器及 user site，运行 pip check 和默认环境检查；仍为 CPython 3.14.10 x64、唯一桌面 contrib 4.14.0.94、NumPy 2.5.4、matplotlib 3.11.2，无依赖冲突，KCF/CSRT synthetic init/update 均通过。证据另存 `.local/m21-20261116-114226/environment.json` 与 `verification.txt`，未覆盖旧报告。没有安装/升级包、修改环境、打开摄像头或重复 GUI 验收；第二台机器状态未新增证据。
 
 同日 M2.1 提交前再次复核上述环境与 pip check，结果一致；新报告为 `.local/m21-precommit-20261116-114547/environment.json`，命令日志为同目录 verification.txt。未改变环境或扩大实机验收结论。
+
+## M3.1 环境复核（2026-11-17）
+
+开发人员：李磊（lilei）。Codex 点源现有 `.local/use-environment.ps1`，核对解释器与用户包路径，执行 pip check 和默认环境检查。仍为 CPython 3.14.10 x64、唯一桌面 contrib 4.14.0.94、NumPy 2.5.4、matplotlib 3.11.2；无依赖冲突，两种 tracker 的 synthetic init/update 通过。报告另存 `.local/m31-20261117-102014/environment.json`，未覆盖旧证据。没有安装/升级包或修改环境配置；新结果模块通过 MP4/AVI 的实际编解码测试，未新增 GUI、摄像头、第二台机器或学生本人验收结论。
+
+同日提交前复核结果一致，另存 `.local/m31-precommit-20261117-102304/environment.json`、python.txt、pip-check.txt；没有修改依赖或环境。
