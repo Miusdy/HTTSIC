@@ -114,7 +114,25 @@ M2.3 调用交接：`MotionJudge(task, config).update(bbox, timestamp_s, frame_w
 | 目录冲突 | 既有非空目录抛 ValueError 且不改动内容；ResultError 继承 ValueError 以沿用上游契约 |
 | 变体 | baseline 仅覆盖 ema_alpha=1.0、confirm_s=0.0，其余字段与 improved 相同，覆盖后仍通过 validate_motion_config |
 | 重选框 | R 成功写 reset 事件并重建跟踪器；取消写 reset_cancelled、保留旧跟踪器；--eval 下 R 被禁用 |
+| bbox_valid 语义 | 只表示框的几何有效性，与 raw_boxes.csv 同义；tracker 报失败但框合法时两文件均为 1，坐标留空、state=LOST |
+| 浮点精度 | timestamp_s 与 feature 用 repr 双精度往返，读回与原值相等；不截断到固定小数位 |
+| 零事件表头 | 初始 ROI 取消时 events.csv 仍存在且仅含表头，状态 interrupted / roi_cancelled |
 | 端到端 | 30 帧合成短片：KCF 22 RIGHT／2 STILL／6 UNKNOWN；CSRT 9 APPROACH／15 STILL／6 UNKNOWN |
 | 未覆盖 | 控件联调、control_value 取值、真实手部效果、混淆矩阵与特征曲线指标 |
+
+### M3.3 同视频同 ROI 重跑核验（2026-11-17）
+
+素材 `synthetic_rerun.mp4`（30 帧、320×240、20 fps），CSRT，ROI `20 180 120 120`，`--no-display`，两次独立运行。
+
+| 检查项 | 结果 |
+|---|---|
+| 帧数 | 两次均为 30 帧 |
+| 帧索引 | 0..29 连续，两次一致 |
+| 时间戳 | 0.0 → 1.45 严格递增，两次一致 |
+| 坐标/状态/特征 | 比对 11 个字段（排除运行时测量的 processing_ms），差异条目 0 |
+| 内容哈希 | 两次 predictions.csv 内容哈希相同 |
+| 禁止覆盖 | 对非空目录重跑被拒绝（Output must be a new or empty directory），原文件未改动 |
+
+证据：`.local/verify/M3.3-rerun-report.txt`（本地，不入库）。**仅 synthetic 素材，不代表实拍短片或真实手部效果。**
 
 still 待补：X 的 widgets/overlay 接入后，control_value 列与 R 打断时的控件冻结行为需联合回归；M2.4 的联合验收依赖真实短片。

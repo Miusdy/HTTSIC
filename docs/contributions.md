@@ -73,9 +73,20 @@ Codex 辅助：检查私有目标仓库与权限、核对已连接 GitHub 账号
 - 本人主责范围：`widgets.py`、`overlay.py`、`plots.py`、`record.py`、`scripts/check_environment.py`、`tests/test_widgets.py`、README、采集指南及模板，以及 CSRT 个人数据与正式实验，本项尚未开始；`control_value` 列按此边界留空。
 - 实际改动：predictions.csv／events.csv／run.json 三份 roadmap 4.5 契约产物；MotionJudge 接入主循环（首帧播种 UNKNOWN、无效框 reset→LOST）；`--variant baseline|improved`（baseline 仅覆盖 ema_alpha、confirm_s）；R 重选框与 reset/reset_cancelled 事件；`--eval` 由拒绝改为限定 video 与 student→task 配对。annotated 视频按 roadmap 4.5 命名，替换上游 M1 的 tracked。
 - AI 辅助：Codex 逐文件比对上游与本地两套实现，判定差异性质后确定“补缺而非覆盖”策略，编写三个模块与 16 项测试，执行全量回归与端到端实跑，整理文档。未启动多代理。
-- 验证：全量 50 项 unittest 通过（上游 34 项原样保留 + 新增 16 项）。端到端跑 30 帧合成短片，KCF 得 22 RIGHT／2 STILL／6 UNKNOWN，CSRT 得 9 APPROACH／15 STILL／6 UNKNOWN，与两跟踪器的动作语义设计一致。三处上游测试断言随契约调整：annotated 命名、--eval 语义、无效框不落坐标（此项按上游语义修正了本地实现）。
+- 验证：全量 50 项 unittest 通过（上游 34 项原样保留 + 新增 16 项）。端到端跑 30 帧合成短片，KCF 得 22 RIGHT／2 STILL／6 UNKNOWN，CSRT 得 9 APPROACH／15 STILL／6 UNKNOWN，与两跟踪器的动作语义设计一致。三处上游测试断言随契约调整：annotated 命名、--eval 语义、无效框不落坐标（此项按上游语义修正了本地实现）。**PR 审查后增至 53 项，见下节。**
 - 人工验收：未记录本人阅读。全部素材为 synthetic，无个人课程数据、无手部效果结论、无指标统计。
 - Git：基线 234685f，分支 codex/m1-complete-results，本轮提交后可由 `git log --format=fuller -- result_io.py` 查证。该提交的性质是协作完善，不改写上游历史作者，不追溯声称上游实现由本人完成。
+
+## PR 审查响应（2026-11-17）
+
+审查发起人：李磊（lilei），审查对象 `b990aaf`。AI 辅助：Codex 在李磊本机复现问题、修复、补回归测试并整理本次记录；结果不代表李磊本人已完成实机验收。
+
+- 任务/模块：M3.1–M3.3 结果契约缺项修复；M2.3、M3 状态与设备事实的文档更正。
+- 修复：`bbox_valid` 与 API 成功状态解耦（改为只表几何有效性，与 `raw_boxes.csv` 同义）；`_cell` 浮点改为 `repr` 双精度往返，避免预热边界与阈值判定被截断改变；`events.csv` 提前到交互式选区之前创建，零事件也保留表头。
+- 新增回归测试 3 项：bbox_valid 与 raw_boxes 一致性、浮点往返精度、初始 ROI 取消的表头。全量 53 项通过。
+- 补齐 M3.3 证据：同视频同 ROI 两次运行 30 帧、11 列零差异、内容哈希一致；非空目录拒绝覆盖。
+- 文档更正：设备缺件事实恢复为“徐文杰设备与组件缺件”；M2.3 由 `PARTIAL` 改为 `BLOCKED_EXTERNAL`；M3 拆分为分项状态。
+- 未做：摄像头、原生 R/ROI、真实手部与控件联调验收；widgets/overlay 未接入的限制不变。
 
 ## 后续记录要求
 

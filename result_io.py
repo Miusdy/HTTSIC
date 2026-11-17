@@ -78,7 +78,12 @@ def write_json(path, payload) -> None:
 
 
 def _cell(value) -> str:
-    """单元格文本：None 写空，整数不带小数点，浮点最多保留 6 位有效小数。"""
+    """单元格文本：None 写空，整数不带小数点，浮点保双精度往返精度。
+
+    浮点不能用 ``%.6f`` 之类截断：``feature`` 在阈值附近、``timestamp_s``
+    在预热边界上，截断会改变评估时的帧集合与分类结果。``repr`` 给出的是
+    最短往返表示，读回后与原值完全相等。
+    """
     if value is None:
         return ""
     if isinstance(value, bool):
@@ -88,9 +93,7 @@ def _cell(value) -> str:
     if isinstance(value, float):
         if not math.isfinite(value):
             return ""
-        if value == 0:
-            return "0"
-        return f"{value:.6f}".rstrip("0").rstrip(".")
+        return repr(value)
     return str(value)
 
 

@@ -160,6 +160,41 @@ class ResultTests(unittest.TestCase):
         _, events = read_csv(self.root / "eval" / "events.csv")
         self.assertEqual([row["event"] for row in events], ["quit"])
 
+    def test_bbox_valid_matches_raw_boxes_but_coords_stay_empty_on_failure(self):
+        # tracker 报失败但返回几何合法的框：bbox_valid 只表几何有效性，
+        # 必须与 raw_boxes.csv 一致；坐标是否落盘另由 tracker_ok 决定。
+        tracker = Mock()
+        tracker.update.return_value = (False, ROI)
+        args = self.args(output="failed-api")
+        with patch("main.initialize_tracker", return_value=tracker):
+            main.run(args)
+        _, pred = read_csv(self.root / "failed-api" / "predictions.csv")
+        _, raw = read_csv(self.root / "failed-api" / "raw_boxes.csv")
+        self.assertEqual(pred[0]["bbox_valid"], "1")     # 首帧 ROI 合法
+        for index in (1, 2, len(pred) - 1):
+            self.assertEqual(pred[index]["tracker_ok"], "0")
+            self.assertEqual(pred[index]["bbox_valid"], "1", "geometry stays valid")
+            self.assertEqual(raw[index]["bbox_valid"], "1", "must match raw_boxes")
+            for key in ("x", "y", "w", "h"):
+                self.assertEqual(pred[index][key], "", "coords must stay empty")
+            self.assertEqual(pred[index]["state"], "LOST")
+
+    def test_initial_roi_cancelled_still_writes_events_header(self):
+        # 初始选区被取消时，events.csv 仍应存在且只含表头。
+        args = main.parse_args([
+            "--task", "kcf", "--student", "lilei", "--video", str(self.video),
+            "--out", str(self.root / "roi-cancel")])
+        with patch("main.cv2.imshow"), patch("main.cv2.destroyAllWindows"), \
+                patch("main.cv2.selectROI", return_value=(0, 0, 0, 0)):
+            report = main.run(args)
+        self.assertEqual(report["status"], "interrupted")
+        self.assertEqual(report["stop_reason"], "roi_cancelled")
+        events_path = self.root / "roi-cancel" / "events.csv"
+        self.assertTrue(events_path.exists(), "events.csv must exist even with zero events")
+        fields, rows = read_csv(events_path)
+        self.assertEqual(fields, EVENT_HEADER)
+        self.assertEqual(rows, [])
+
 
 class SyntheticTests(unittest.TestCase):
     def setUp(self):
@@ -253,7 +288,17 @@ class ResultIoTests(unittest.TestCase):
         # _cell 只保留 6 位有效小数，便于人读且不引入浮点噪声。
         self.assertAlmostEqual(float(rows[1]["feature"]), 0.0123456789, places=6)
         self.assertEqual(rows[1]["state"], "RIGHT")
-        self.assertEqual(rows[1]["control_value"], "0")
+        self.assertEqual(rows[1]["control_value"], "0.0")
+
+    def test_float_cells_preserve_full_double_precision(self):
+        # 评估要用 CSV 里的 timestamp_s 与 feature 复算预热边界和阈值判定，
+        # 截断小数会改变评分帧集合与分类结果，因此必须双精度往返。
+        for value in (0.020000000000000004, 1.0 / 3.0, 1e-17, 0.1 + 0.2, 1e300):
+            self.assertEqual(float(result_io._cell(value)), value, repr(value))
+        self.assertEqual(result_io._cell(0.0), "0.0")
+        self.assertEqual(result_io._cell(None), "")
+        self.assertEqual(result_io._cell(float("nan")), "")
+        self.assertEqual(result_io._cell(float("inf")), "")
 
 
 if __name__ == "__main__":

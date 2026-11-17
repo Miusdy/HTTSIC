@@ -182,6 +182,10 @@ def run(args):
             if not args.no_display:
                 stack.callback(cv2.destroyAllWindows)
 
+            # events.csv 在交互式 ROI 之前建立：初始选区被取消时也要留下空表头，
+            # 满足“零事件保留表头”的约定。
+            events = stack.enter_context(result_io.EventWriter(output / "events.csv"))
+
             roi = args.roi
             if roi is None:
                 selected = cv2.selectROI(WINDOW, frame, showCrosshair=True, fromCenter=False)
@@ -202,7 +206,6 @@ def run(args):
 
             predictions = stack.enter_context(
                 result_io.PredictionWriter(output / "predictions.csv"))
-            events = stack.enter_context(result_io.EventWriter(output / "events.csv"))
 
             end_status, reason = "failed", "exception"
             while item is not None:
@@ -241,7 +244,10 @@ def run(args):
 
                 predictions.write(
                     frame_idx=index, timestamp_s=timestamp, tracker_ok=ok,
-                    bbox_valid=observed is not None, bbox=observed,
+                    # bbox_valid 只表示框本身的几何有效性，与 raw_boxes.csv 同义；
+                    # API 成功状态由 tracker_ok 单独表达。坐标是否落盘取决于
+                    # observed（tracker_ok 为假时即便框合法也留空）。
+                    bbox_valid=bbox_valid(box), bbox=observed,
                     feature=feature, state=state,
                     # 控件属 M2 的 widgets（徐文杰），接入前留空。
                     control_value=None, processing_ms=processing_ms)
