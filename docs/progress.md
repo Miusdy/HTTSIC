@@ -1,6 +1,6 @@
 # 开发进度
 
-更新：2026-11-18（Asia/Shanghai）。开发人员：李磊（lilei）。本轮完成 M6.2 的本机诊断功能复验与实机验收表，基线 f9cd330；87 项测试通过，KCF/CSRT 原生 R 确认/取消与 Q 已验证。第二台 Windows、真实手部及完整控件集成仍缺，M6.2 整体为 BLOCKED_EXTERNAL；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。
+更新：2026-11-18（Asia/Shanghai）。开发人员：李磊（lilei）。本轮完成 M6.4-INDEX：版本标识、仓库/本人交付索引、贡献汇总与 roadmap 第 8 节逐项核对；基线 bc87767。完整交付仍缺 X 组件、第二台 Windows 与本人课程成果，M6.4 整体 BLOCKED_EXTERNAL；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。
 
 下表保留全项目进度便于交接，不表示本工作线负责全部任务。当前执行范围为 `[L]`、`[P:李磊]` 和联合任务中的李磊部分；徐文杰组件作为协作依赖跟踪。
 
@@ -37,7 +37,8 @@
 | M6.2 | BLOCKED_EXTERNAL | 李磊 | 实机验收表、本机诊断复验、第二台复验步骤 | docs/acceptance.md 的 M6.2 当前验收表；docs/environment.md | 第二台 Windows 证据、真实短片与完整控件组件仍缺 |
 | M6.2-LOCAL | DONE | 李磊 | 当前诊断功能本机复验；两种 tracker 原生 R/Q、首次 ROI 确认/取消、结果核验 | .local/m62-20261118/；87 项测试，KCF 455 帧、CSRT 443 帧读回一致 | 仅本机诊断范围；不是完整产品、手部效果或第二台验收 |
 | M6.3 | BLOCKED_EXTERNAL | 各自 | — | — | 本人真实素材、实验、报告和演示待完成 |
-| M6.4 | TODO | 李磊 | 已有分阶段贡献记录 | docs/contributions.md | 最终版本标识、交付索引及完成条件核对待整理 |
+| M6.4 | BLOCKED_EXTERNAL | 李磊 | 当前交付索引及完成条件审核已完成 | docs/delivery_index.md | 全部必做组件、第二台验收及本人课程提交包尚缺，最终交付未通过 |
+| M6.4-INDEX | DONE | 李磊 | docs/delivery_index.md；deliverables/lilei/submission_index.md；版本/贡献与逐项核对 | .local/m64-20261118/inventory.json：文件、链接、版本和忽略规则检查 | DONE 限当前交付整理；个人索引不入 Git，不是完整课程包 |
 
 M0 尚不整体标为 DONE，但李磊负责的 M0 开发与本机环境工作已完成。M0 当轮未创建业务测试；M1 新增 15 项测试，M2.1 含提交复核共新增 19 项。未创建课程数据、人工标注或实验指标，未修改 roadmap、原开发文档或徐文杰主责组件。M0 提交为 eb4c40f，M1 提交为 e097e69。用户随后授权验证 M2.1 并提交本地 Git，本次提交信息以 Git 历史为准，未推送远端。
 

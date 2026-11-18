@@ -158,3 +158,24 @@ M2.3-CORE 提交前复核（2026-11-18）：Codex 复核重选/取消逻辑、5 
 - Git：基线 f9cd330；开发完成后用户明确授权本次提交与推送。仓库级姓名/邮箱及 author/committer 与此前已核验的李磊身份一致，未更改配置。提交可由 git log --format=fuller -- docs/acceptance.md 查证，推送以实际 Git 输出为准。
 
 M6.2 提交前复核（2026-11-18）：Codex 核对四份文档差异与本轮原始日志，87 项通过记录、GUI 事件及 455/443 帧结果与文档一致；默认环境 API 和 pip check 再次通过，证据 .local/m62-precommit-environment-20261118.txt。仅文档变更，未重复业务测试或原生 GUI 操作。额外 AI 辅助为证据与范围复核、记录更新、Git 身份/远端检查、提交和推送；不将用户发布授权记为本人实拍或第二台机器验收。
+
+
+## M6.4 贡献汇总与交付索引（2026-11-18）
+
+开发人员：李磊（lilei）。用户授权整理 M6.4；现有源码基线 bc87767，最近业务代码版本 f9cd330。索引入口为 docs/delivery_index.md，本人索引为被忽略的 deliverables/lilei/submission_index.md。
+
+| 责任范围 | 当前实际实现 | AI 辅助与人工验收 |
+|---|---|---|
+| 李磊共享框架 | main/tracking/motion/video_io/result_io/prepare_data/evaluate、两种配置与五份核心测试；诊断 R、自动审计已有，完整控件集成待完成 | Codex 按用户任务实现和验证；李磊提出任务及发布授权，未记录本人独立编写或逐项实拍验收 |
+| 李磊进度、环境、验收、贡献与交付整理 | 分阶段记录及本轮索引/完成条件核对 | Codex 整理并核验已有证据，不据代码行数分配虚构独立贡献比例 |
+| 徐文杰配套组件 | widgets/overlay/plots/record、README/指南/模板及 widget 测试未交接 | 不代写、不归为李磊成果，也不声称徐文杰已完成 |
+| 既有环境脚本 | scripts/check_environment.py 可用，规划归属仍为 X | 身份范围明确前由 Codex 为已授权环境准备实现；不是徐文杰本人编写或验收 |
+| 两人个人课程成果 | 本工作线仅核查 lilei；本人数据、标注、实验、报告、演示尚缺 | synthetic 只用于软件验证，不作为任何人的正式实验；不生成徐文杰个人包 |
+
+本轮实际工作：新增仓库交付索引和本人准备阶段索引，记录真实 commit 与未提交文档边界，逐项核对 roadmap 8.1/8.2/8.3，检查实有文件、相对链接、源文件版本及忽略规则。未修改业务代码、依赖或 X 主责文件；未生成正式 release/tag 或虚假课程成果。
+
+AI 辅助：Codex 阅读并整理材料、执行本机环境复核、核对历史 87 项测试与原生 GUI 记录、生成索引并检查文件/哈希/链接/忽略规则。证据 .local/m64-20261118/inventory.json、.local/m64-environment-20261118.txt。未启动多代理；未重复业务测试或原生 GUI，未新增学生本人或第二台验收。
+
+M6.4-INDEX DONE 限索引与审核工作；M6.4 最终交付 BLOCKED_EXTERNAL。用户随后明确授权本轮复核、提交和推送；仓库级及实际 author/committer 与此前已核验李磊身份一致，未更改配置或历史作者。本次提交可由 git log --format=fuller -- docs/delivery_index.md 查证，推送结果以实际 Git 输出为准。
+
+M6.4 提交前复核（2026-11-18）：Codex 复核交付索引和贡献/状态边界，重新核验两个索引的 28 个相对链接、原文件清单及 13 项 X 缺件、6 项忽略规则，默认环境 API 与 pip check 再次通过。仅文档变更，沿用已有 87 项测试及 M6.2 原生 GUI 证据，未重复业务测试或新增实拍验收。证据 .local/m64-20261118/precommit-check.json、.local/m64-precommit-environment-20261118.txt。额外 AI 辅助为复核、记录更新、Git 身份/范围核对、提交和推送。个人索引留在被忽略目录，不入 Git。
