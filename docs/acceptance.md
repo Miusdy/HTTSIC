@@ -1,6 +1,6 @@
 # 功能与实机验收记录
 
-更新日期：2026-11-17（Asia/Shanghai）。开发人员：李磊（lilei）。验证由 Codex 执行，未记录学生本人验收。以下分阶段保留历史证据；当前主入口行为以文末 M3.2 记录为准。所有素材及数值样例均为 synthetic，没有使用真实手部视频或生成课程实验结果。
+更新日期：2026-11-17（Asia/Shanghai）。开发人员：李磊（lilei）。验证由 Codex 执行，未记录学生本人验收。以下分阶段保留历史证据；当前状态以文末 M6.2 当前验收表为准，前文为历史记录。所有素材及数值样例均为 synthetic，没有使用真实手部视频或生成课程实验结果。
 
 ## 实现与输出边界
 
@@ -251,3 +251,46 @@ M5.4 自动检查提交前复核（2026-11-17）：Codex 审查配置派生、�
 - 待验收：原生 Windows R 确认/取消、widgets/overlay 联调、控件值保持、暂停不计控制 dt 且下一帧 dt=0、真实短片。当前没有控制计算，不能将动作预热测试当作控制 dt 已实现。完整 M2.3 仍 BLOCKED_EXTERNAL，不记作学生本人验收。
 
 M2.3-CORE 提交前复核（2026-11-18）：Codex 复核重选/取消逻辑、5 项新增测试和文档边界，未发现阻塞本次提交的问题；重新执行全量 87 项 unittest、pip check、默认环境 API 与 main.py --help，全部通过。证据另存 .local/m23-precommit-20261118-203342/，旧报告保留。没有新增原生 R、实拍、控件或第二台 Windows 验收。
+
+
+## M6.2 当前实机验收表（2026-11-18）
+
+开发人员：李磊（lilei）。执行者：Codex（命令行与 Computer Use），未记录李磊本人逐项验收。代码基线 f9cd330；本轮未修改业务代码。环境为本机 Windows 11 x64 / CPython 3.14.10，精确依赖及第二台复验流程见 environment.md。证据目录 .local/m62-20261118/，所有 GUI 视频为 synthetic，不是个人手部数据。下表优先于前文历史阶段的“待验收”描述。
+
+| 验收项 | 本机状态 | 实际证据/结论 | 完整验收仍需 |
+|---|---|---|---|
+| 解释器、依赖唯一性、双 tracker API | DONE | environment.json、python.txt、pip-check.txt；无依赖冲突 | 第二台独立复验 |
+| MP4/mp4v、AVI/MJPG、空格路径、绘图 | DONE | environment.json；每种编码写入/解码均 12 帧，640×480、15 FPS；PNG 可读 | 不等于播放器人工播放验收 |
+| 摄像头权限与基础读取 | DONE | 摄像头 0 / MSMF 连读 5 帧，640×480，报告 FPS=30；未保存图像 | 业务摄像头交互及真实手部效果 |
+| CLI 与现有软件回归 | DONE | 四个入口 --help；87 项 unittest（10.737 秒是测试时长） | 不代替实机交互和实拍 |
+| 首次 ROI 确认/取消 | DONE | KCF 原生拖框 Enter；另一次 Esc 取消，0 帧、interrupted/roi_cancelled，无假视频 | 学生本人复验 |
+| 两种 task 的诊断显示、R 确认/取消、Q | DONE | Computer Use 实际观察和操作；gui-kcf、gui-csrt 下 run/CSV/video；详见下表 | 控件显示/保持与控制 dt 尚未实现 |
+| 重选事件、索引、源时间、重新预热 | DONE | gui-output-check.json；连续索引、i/15 时间；每个 reset/reset_cancelled 后首行 UNKNOWN、feature 空 | 摄像头暂停控制 dt 联调 |
+| EOF、失败释放、防覆盖、输出帧一致 | DONE | unittest.txt 的真实 tracker/编解码闭环及故障注入；GUI Q 结果实际解码通过 | EOF 本轮为自动闭环；故障注入不是设备故障实测 |
+| 正式 --eval 禁 R、完整控件/overlay | BLOCKED_EXTERNAL | CLI 当前拒绝 --eval；循环保护仅自动测试通过 | widgets/overlay 到位并联调后原生验收 |
+| KCF 真手横移、CSRT 真实尺度变化 | BLOCKED_EXTERNAL | 无真实短片；合成纹理的标签及框漂移不证明手部效果 | 真实素材与人工检查 |
+| 第二台 Windows 安装/依赖/API/GUI/编码/摄像头 | BLOCKED_EXTERNAL | 未提供第二台解释器与实际执行报告，旧设备不可用信息未被新证据更新 | 依 environment.md 在第二台执行并回传 |
+
+### 本轮原生窗口结果
+
+| 运行 | 初始 ROI | reset 帧/新 ROI | reset_cancelled 帧 | Q 帧 | 预测/解码帧数 |
+|---|---|---|---|---|---|
+| gui-kcf | (180,141,120,119) | 198 / (199,141,119,119) | 314 | 454 | 455 / 455 |
+| gui-csrt | (180,140,120,120) | 253 / (194,141,119,119) | 331 | 442 | 443 / 443 |
+
+两次视频提前 Q 都是 interrupted/quit，不标 completed；首次 ROI 取消另存 gui-first-cancel。CSV 事件顺序均为 reset、reset_cancelled、quit。重选前后的画面实际观察到恢复跟踪；重新预热由保存行验证，不以截图采样速度推断。CSRT 使用 student=lilei 的诊断运行验证共享框架，不是徐文杰个人成果。
+
+输入法问题复现：中文状态会截获 r，切换英文后正常进入重选。一次工具报告检测到窗口用户输入，重新观察确认仍停留选框后再按 Enter；不把该提示视为学生独立完成验收。没有修改输入法系统设置。未发现本轮需要修复的业务代码问题。
+
+实际运行命令（本机配置已点源；输出目录已存在，复验须换新目录）：
+
+```powershell
+& $ProjectPython scripts/check_environment.py --codecs --plot --camera 0 --report .local/m62-20261118/environment.json
+& $ProjectPython -m unittest discover -s tests -v
+& $ProjectPython -c "import sys; from pathlib import Path; sys.path.insert(0,'tests'); from test_pipeline import write_synthetic; write_synthetic(Path('.local/m62-20261118/synthetic gui.avi'),count=3600)"
+& $ProjectPython main.py --task kcf --student lilei --video '.local/m62-20261118/synthetic gui.avi' --out .local/m62-20261118/gui-kcf
+& $ProjectPython main.py --task csrt --student lilei --video '.local/m62-20261118/synthetic gui.avi' --roi 180 140 120 120 --out .local/m62-20261118/gui-csrt
+& $ProjectPython main.py --task kcf --student lilei --video '.local/m62-20261118/synthetic gui.avi' --out .local/m62-20261118/gui-first-cancel
+```
+
+M6.2-LOCAL DONE 仅表示本表可验证的诊断范围；M6.2 整体 BLOCKED_EXTERNAL。不得将本次结论写为全产品验收通过。第二台有硬件问题时先保存软件/API/编码结果，摄像头与 GUI 分项保留外部阻塞，不停止其余可运行检查。

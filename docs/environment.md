@@ -185,3 +185,49 @@ M5.4 自动检查提交前复核（2026-11-17）：Codex 审查配置派生、�
 开发人员：李磊（lilei）。Codex 点源现有本机配置，复核解释器与用户包路径；pip check、默认 KCF/CSRT API 检查、main.py --help 和 87 项 unittest 通过。版本仍为 CPython 3.14.10 x64、唯一桌面 contrib 4.14.0.94、NumPy 2.5.4、matplotlib 3.11.2。证据 .local/m23-core-20261118-203208/。没有安装或修改环境，没有新增真实摄像头、原生 GUI、第二台 Windows 或学生本人验收。
 
 M2.3-CORE 提交前复核（2026-11-18）：Codex 复核重选/取消逻辑、5 项新增测试和文档边界，未发现阻塞本次提交的问题；重新执行全量 87 项 unittest、pip check、默认环境 API 与 main.py --help，全部通过。证据另存 .local/m23-precommit-20261118-203342/，旧报告保留。没有新增原生 R、实拍、控件或第二台 Windows 验收。
+
+
+## M6.2 本机复验与第二台交接（2026-11-18）
+
+开发人员：李磊（lilei）。本机基线 f9cd330；证据 .local/m62-20261118/。仍为 Windows 11 x64（10.0.26300）、CPython 3.14.10、contrib 4.14.0.94、NumPy 2.5.4、matplotlib 3.11.2。pip check、双 tracker、两类视频编码、绘图、摄像头 0 的 5 帧读取及 87 项测试通过；未安装/升级依赖。KCF/CSRT 原生 R 确认/取消及 Q、首次 ROI 确认/取消新增证据见 acceptance.md 的 M6.2 表。摄像头图像未显示或保存；GUI 使用合成视频。
+
+| 机器 | 解释器/环境 | 软件检查 | 原生交互 | 结论 |
+|---|---|---|---|---|
+| 李磊本机 | 上述实际版本；路径仅见 .local 报告 | 本轮 87 项测试及依赖/API/编码/绘图通过 | 本轮双 task R/Q、首次 ROI 通过；摄像头仅探测 | 当前诊断范围 DONE，完整产品仍待组件/实拍 |
+| 第二台 Windows | 未提供版本、位数、base 来源 | 未取得执行报告 | 未取得本轮证据；先前摄像头不可用 | BLOCKED_EXTERNAL，不能复制本机结论 |
+
+### 第二台执行步骤（尚未在第二台执行）
+
+由该机器操作者从项目根目录执行。先确认所用源码 commit，并在已有 Miniconda/Anaconda base 的 PowerShell 中确定解释器；无 conda 命令时手动将 ProjectPython 设为该机器实际 base python.exe。不得复制本机绝对路径或新建环境。
+
+```powershell
+# 若 conda 已初始化，先 conda activate base，再检查解释器来源。
+$ProjectPython = (Get-Command python).Source
+& $ProjectPython -c "import sys,platform,site; print(sys.executable); print(sys.version); print(platform.platform()); print(platform.architecture()); print(site.ENABLE_USER_SITE); print(site.getusersitepackages())"
+& $ProjectPython -m pip list --format=json
+git rev-parse HEAD
+```
+
+确认只有一种 cv2 分发包且确为桌面 contrib。若依赖缺失，在检查冲突后执行下列安装；仅当 base 不可写且 user site 已启用时追加 --user。安装失败保留具体错误，不整体升级 base、不删除其他项目依赖、不改为源码编译。
+
+```powershell
+& $ProjectPython -m pip install --only-binary=:all: -r requirements.txt
+```
+
+每次新建证据目录，不覆盖旧报告；各命令退出码非零时记录失败原因，不能将后续成功输出当作整批成功。
+
+```powershell
+$RecheckDir = Join-Path '.local' ('second-windows-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $RecheckDir -ErrorAction Stop | Out-Null
+& $ProjectPython -c "import sys,platform,site; print(sys.executable); print(sys.version); print(platform.platform()); print(platform.architecture()); print(site.getusersitepackages())" > "$RecheckDir/python.txt"
+git rev-parse HEAD > "$RecheckDir/commit.txt"
+& $ProjectPython -m pip check > "$RecheckDir/pip-check.txt"
+& $ProjectPython scripts/check_environment.py --codecs --plot --report "$RecheckDir/software.json"
+& $ProjectPython -m unittest discover -s tests -v *> "$RecheckDir/unittest.txt"
+& $ProjectPython scripts/check_environment.py --gui --roi --report "$RecheckDir/gui.json"
+& $ProjectPython scripts/check_environment.py --camera 0 --report "$RecheckDir/camera.json"
+```
+
+GUI 操作：关闭首个显示窗口，拖拽 ROI 并 Enter，在取消窗口按 Esc。摄像头命令只读取 5 帧，不显示、不保存；设备不可用时不自动遍历后端或修改权限设置，保存失败信息并保留该项阻塞。随后按 acceptance.md 的合成视频步骤，用本机的新路径执行两种 task 的首次 ROI、R 确认/取消、Q，检查 events、run 状态、预测/解码数量；完整控件和 --eval 等组件到位后再测。
+
+交接需记录：操作者、执行日期、Windows/Python/包版本、commit、每项命令及退出码、GUI 实际操作与结果、设备异常、报告路径。原始绝对路径及报告留在被忽略的 .local；汇总只写脱敏版本和结果。由李磊核对后更新两台机器表，Codex 可辅助核查但不得代填第二台结果或学生本人验收。第二台 Python 若不同，只记录该实际组合，不据本机结果推断兼容。

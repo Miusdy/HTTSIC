@@ -1,6 +1,6 @@
 # 开发进度
 
-更新：2026-11-18（Asia/Shanghai）。开发人员：李磊（lilei）。本轮完成 M2.3-CORE 的 R 重选/取消/动作重新预热与事件记录，开发基线 c084103；87 项测试通过。widgets/overlay 仍缺，M2.3 完整集成保持 BLOCKED_EXTERNAL；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。AI 实际辅助见 docs/contributions.md。
+更新：2026-11-18（Asia/Shanghai）。开发人员：李磊（lilei）。本轮完成 M6.2 的本机诊断功能复验与实机验收表，基线 f9cd330；87 项测试通过，KCF/CSRT 原生 R 确认/取消与 Q 已验证。第二台 Windows、真实手部及完整控件集成仍缺，M6.2 整体为 BLOCKED_EXTERNAL；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。
 
 下表保留全项目进度便于交接，不表示本工作线负责全部任务。当前执行范围为 `[L]`、`[P:李磊]` 和联合任务中的李磊部分；徐文杰组件作为协作依赖跟踪。
 
@@ -17,8 +17,8 @@
 | M1.3 | DONE | 李磊 | --no-display、合成生成逻辑、tests/test_pipeline.py、CSV/视频读回验证 | 两种真实 tracker 各处理 12 帧，CSV/解码帧数一致；mp4v/MP4 和 MJPG/AVI、空格路径通过；.local/m1-20261116/unittest.txt | 仅软件验证，不产生课程实验或个人真值 |
 | M2.1 | DONE | 李磊 | motion.py；main.load_config 完整字段校验；tests/test_motion.py | 19 项新增测试＋15 项 M1 回归，共 34 项通过；.local/m21-precommit-20261116-114547/unittest.txt | 动作现已接入诊断主循环；不代表手部效果或控件联调通过 |
 | M2.2 | TODO | 徐文杰 | — | — | widgets/overlay 与 test_widgets 待本人开发 |
-| M2.3 | BLOCKED_EXTERNAL | 李磊 | R 基础逻辑已实现，见 M2.3-CORE | 87 项自动测试；原生 R 操作待验收 | 缺 X 的 widgets/overlay；控件值保持、控制 dt 与完整显示联调待完成 |
-| M2.3-CORE | DONE | 李磊 | main.py 的 R 重选、取消保留 tracker、重预热、reset/reset_cancelled 事件；循环内 eval 禁 R | .local/m23-core-20261118-203208/unittest.txt；新增 5 项，全量 87 项通过 | DONE 限软件逻辑与 synthetic/mock 验证；CLI --eval 仍拒绝，原生 GUI/控件验收未完成 |
+| M2.3 | BLOCKED_EXTERNAL | 李磊 | R 基础逻辑已实现，见 M2.3-CORE | 87 项自动测试；原生 R 操作已在 M6.2 本机复验 | 缺 X 的 widgets/overlay；控件值保持、控制 dt 与完整显示联调待完成 |
+| M2.3-CORE | DONE | 李磊 | main.py 的 R 重选、取消保留 tracker、重预热、reset/reset_cancelled 事件；循环内 eval 禁 R | .local/m23-core-20261118-203208/unittest.txt；新增 5 项，全量 87 项通过 | DONE 限软件逻辑与 synthetic/mock 验证；CLI --eval 仍拒绝；原生 R 已补验，控件验收未完成 |
 | M2.4 | BLOCKED_EXTERNAL | 李磊/徐文杰 | motion 单元测试部分已通过 | 34 项自动测试日志；不含 widget 测试 | 待控件组件与两种任务真实短片，再完成联合回归 |
 | M3.1 | DONE | 李磊 | result_io.py；tests/test_result_io.py；复用 video_io 的 writer/解码检查 | 11 项新增测试＋34 项回归，共 45 项通过；.local/m31-20261117-102014/unittest.txt | 本轮已接入诊断主流程，不代表完整控件闭环完成 |
 | M3.2 | BLOCKED_EXTERNAL | 李磊 | 诊断主流程已实现，见 M3.2-CORE | 49 项测试通过；.local/m32-20261117-103006/unittest.txt | 完整 control_value/overlay 及 R 控件联调仍缺 M2.3；不以留空控件值的诊断运行冒充完整正式结果 |
@@ -33,7 +33,11 @@
 | M5.3 | BLOCKED_EXTERNAL | 各自 | — | 无个人素材/人工标注，控件组件未到位 | 李磊仅负责本人调参/正式实验，不生成徐文杰个人成果 |
 | M5.4 | BLOCKED_EXTERNAL | 李磊 | 自动检查见 M5.4-AUTO | 尚无个人正式成对实验 | 待个人素材、人工标注、X 组件及调参历史人工核验 |
 | M5.4-AUTO | DONE | 李磊 | evaluate.py --audit；main.variant_config 共用完整配置校验和成对派生 | 新增 8 项，全量 82 项 unittest 通过；.local/m54-20261117-161711/ | 仅 synthetic 软件验证；自动检查不能证明未查看测试结果调参 |
-| M6.1–M6.4 | TODO | 李磊/徐文杰/各自 | — | — | 整体验收和交付未开始 |
+| M6.1 | TODO | 徐文杰 | — | — | README、采集指南及报告模板待本人完成 |
+| M6.2 | BLOCKED_EXTERNAL | 李磊 | 实机验收表、本机诊断复验、第二台复验步骤 | docs/acceptance.md 的 M6.2 当前验收表；docs/environment.md | 第二台 Windows 证据、真实短片与完整控件组件仍缺 |
+| M6.2-LOCAL | DONE | 李磊 | 当前诊断功能本机复验；两种 tracker 原生 R/Q、首次 ROI 确认/取消、结果核验 | .local/m62-20261118/；87 项测试，KCF 455 帧、CSRT 443 帧读回一致 | 仅本机诊断范围；不是完整产品、手部效果或第二台验收 |
+| M6.3 | BLOCKED_EXTERNAL | 各自 | — | — | 本人真实素材、实验、报告和演示待完成 |
+| M6.4 | TODO | 李磊 | 已有分阶段贡献记录 | docs/contributions.md | 最终版本标识、交付索引及完成条件核对待整理 |
 
 M0 尚不整体标为 DONE，但李磊负责的 M0 开发与本机环境工作已完成。M0 当轮未创建业务测试；M1 新增 15 项测试，M2.1 含提交复核共新增 19 项。未创建课程数据、人工标注或实验指标，未修改 roadmap、原开发文档或徐文杰主责组件。M0 提交为 eb4c40f，M1 提交为 e097e69。用户随后授权验证 M2.1 并提交本地 Git，本次提交信息以 Git 历史为准，未推送远端。
 
