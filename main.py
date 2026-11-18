@@ -16,13 +16,14 @@ from tracking import TrackingError, bbox_valid, initialize_tracker, validate_roi
 from video_io import VideoIOError, VideoSource, positive_fps, resize_frame
 
 
-WINDOW = "HTTSIC motion diagnostic - Q: quit"
+WINDOW = "HTTSIC motion diagnostic - Q: quit, R: reselect"
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=(
         "KCF/CSRT motion diagnostics: predictions.csv, events.csv, run.json and annotated video. "
-        "Controls/overlay/R are pending M2.3; control_value is empty. Not for formal evaluation."))
+        "R reselects ROI in display mode. Controls/overlay are pending M2.3; "
+        "control_value is empty. Not for formal evaluation."))
     parser.add_argument("--task", choices=("kcf", "csrt"), required=True)
     parser.add_argument("--student", choices=("lilei", "xuwenjie"), required=True)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -121,7 +122,7 @@ def run(args):
             roi = args.roi
             report["phase"] = "roi_selection"
             if roi is None:
-                selected = cv2.selectROI(WINDOW, frame, showCrosshair=True, fromCenter=False)
+                selected = cv2.selectROI(WINDOW, frame.copy(), showCrosshair=True, fromCenter=False)
                 if selected[2] == 0 or selected[3] == 0:
                     result.finish("interrupted", "roi_cancelled")
                     return report
@@ -161,7 +162,7 @@ def run(args):
                 if observed is not None:
                     x, y, w, h = (round(v) for v in observed)
                     cv2.rectangle(canvas, (x, y), (x + w, y + h), (0, 255, 0), 2)
-                cv2.putText(canvas, f"DIAGNOSTIC {args.task.upper()} {label} | Q: quit", (12, 25),
+                cv2.putText(canvas, f"DIAGNOSTIC {args.task.upper()} {label} | Q: quit, R: reselect", (12, 25),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 1)
                 report["phase"] = "frame_write"
                 result.write_frame(row, canvas)
@@ -177,6 +178,20 @@ def run(args):
                         reason = "window_closed" if closed else "quit"
                         result.write_event(index, timestamp, "quit")
                         break
+                    if key in (ord("r"), ord("R")) and not args.eval:
+                        report["phase"] = "roi_reselection"
+                        selected = cv2.selectROI(WINDOW, frame.copy(), showCrosshair=True, fromCenter=False)
+                        if selected[2] == 0 or selected[3] == 0:
+                            result.write_event(index, timestamp, "reset_cancelled")
+                        else:
+                            new_roi = validate_roi([int(v) for v in selected], frame.shape)
+                            report["phase"] = "tracker_reinit"
+                            tracker = initialize_tracker(args.task, frame, new_roi)
+                            result.write_event(index, timestamp, "reset", new_roi)
+                        # This frame has already been emitted exactly once. Seed on
+                        # the next observation, so ROI pause time cannot warm up the
+                        # camera history. Source indices/timestamps stay untouched.
+                        judge.reset()
                 report["phase"] = "input_read"
                 item = source.read()
                 if item is not None:

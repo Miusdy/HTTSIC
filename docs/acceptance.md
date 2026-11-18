@@ -238,3 +238,16 @@ M5.1 提交前复核（2026-11-17）：Codex 对照契约复核评估实现、va
 automatic_checks_passed 仅表示所提供文件通过自动一致性检查；planned_test_count_met 单独表示是否达到 7 对。两者均不能替代个人 12 段采集、人工标注、调参历史/冻结先后、独立素材及真实手部效果验收。M5.4-AUTO DONE，M5.4 完整实验核验 BLOCKED_EXTERNAL。
 
 M5.4 自动检查提交前复核（2026-11-17）：Codex 审查配置派生、成对审计、8 项新增测试及文档边界，未发现阻塞本次提交的问题；重新执行全量 82 项 unittest、pip check、默认环境 API 检查及 main.py/evaluate.py --help，全部通过。证据另存 .local/m54-precommit-20261117-162314/，保留旧报告。未修改依赖或环境，未新增实拍、学生本人或第二台 Windows 验收。
+
+
+## M2.3-CORE 重选与取消的软件验收（2026-11-18）
+
+开发人员：李磊（lilei）。当前行为以本节及 progress.md 为准；前文保留历史阶段记录。
+
+- 显示模式支持 R/r，在已写出的当前帧上选择新 ROI，传入选择器的是原始画面的副本。成功后用未绘制的原帧重建 tracker，记录 reset 和新 ROI；取消保留原 tracker，记录 reset_cancelled，ROI 字段留空。initial_roi 始终保留首次选择。
+- 两条路径均 reset 动作历史；下一次成功观测重新播种并输出 UNKNOWN。重选所在帧不重写、不重复 update，帧号和源时间保持连续。摄像头时间保留真实暂停间隔，但暂停不用于动作历史预热。异常重建不写成功 reset 事件，失败阶段为 tracker_reinit，资源释放并保留程序错误 traceback。
+- 主循环显式检查非 eval 才响应 R；CLI --eval 仍因缺控件而拒绝。此处直接构造 eval 参数的测试只验证循环保护，不代表正式评估入口已开放。
+- 证据：.local/m23-core-20261118-203208/。全量 87 项 unittest 通过（新增 5 项）。成功重选覆盖 KCF/CSRT 真 tracker、12 帧 synthetic 输入及实际输出解码；其余覆盖取消后旧方向清除、异常释放、eval 禁 R、两次摄像头暂停后的重新预热与时间不改写。GUI 按键/ROI 返回和摄像头序列使用 mock，无真实手部素材。
+- 待验收：原生 Windows R 确认/取消、widgets/overlay 联调、控件值保持、暂停不计控制 dt 且下一帧 dt=0、真实短片。当前没有控制计算，不能将动作预热测试当作控制 dt 已实现。完整 M2.3 仍 BLOCKED_EXTERNAL，不记作学生本人验收。
+
+M2.3-CORE 提交前复核（2026-11-18）：Codex 复核重选/取消逻辑、5 项新增测试和文档边界，未发现阻塞本次提交的问题；重新执行全量 87 项 unittest、pip check、默认环境 API 与 main.py --help，全部通过。证据另存 .local/m23-precommit-20261118-203342/，旧报告保留。没有新增原生 R、实拍、控件或第二台 Windows 验收。

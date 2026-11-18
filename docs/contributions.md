@@ -130,3 +130,18 @@ M5.1 提交前复核（2026-11-17）：Codex 对照契约复核评估实现、va
 
 M5.4 自动检查提交前复核（2026-11-17）：Codex 审查配置派生、成对审计、8 项新增测试及文档边界，未发现阻塞本次提交的问题；重新执行全量 82 项 unittest、pip check、默认环境 API 检查及 main.py/evaluate.py --help，全部通过。证据另存 .local/m54-precommit-20261117-162314/，保留旧报告。未修改依赖或环境，未新增实拍、学生本人或第二台 Windows 验收。
 用户随后明确授权复核、提交并推送。仓库级姓名/邮箱与此前已核验的李磊身份一致，未修改身份配置。额外 AI 辅助包括代码与范围复核、验证、文档更新、Git 身份与远端状态核对、提交和推送；发布授权不记为李磊已亲自完成实拍验收。本次提交可由 git log --format=fuller -- evaluate.py 查证；推送结果以实际 Git 输出为准。
+
+
+## M2.3-CORE R 重选与取消（2026-11-18）
+
+开发人员：李磊（lilei）。用户授权继续 M2.3；widgets/overlay 仍缺，本轮完成不依赖 X 组件的主流程部分。
+
+- 实际改动：main.py 增加 R/r 重选、成功重建 tracker、取消保留 tracker、两路径重新预热、reset/reset_cancelled 事件、循环内 eval 禁 R；ROI 选择使用副本保护原帧；新增 5 项 tests/test_pipeline.py，并更新进度、验收和环境记录。
+- AI 辅助：Codex 阅读契约、设计编写代码与测试、执行环境复核和自动验证、检查差异、整理文档。未启动多代理，未修改徐文杰主责组件。
+- 验证：全量 87 项 unittest、pip check、默认环境 API、main.py --help、git diff --check 通过，证据 .local/m23-core-20261118-203208/。两种真实 tracker 与实际编解码使用 synthetic 视频；GUI/摄像头交互为 mock，不能作为原生 GUI 或个人实验结论。
+- 人工验收：未记录李磊本人阅读/实拍验收。M2.3-CORE DONE 限软件逻辑；控件值保持、控制 dt、完整显示及原生 R 验收待后续，完整 M2.3 仍 BLOCKED_EXTERNAL。
+- Git：开发基线 c084103；开发结束时未提交，用户随后明确授权复核、提交并推送。仓库级姓名/邮箱及实际 author/committer 与此前已核验李磊身份一致，未更改身份配置。提交可由 git log --format=fuller -- main.py 查证，推送结果以实际 Git 输出为准。
+
+M2.3-CORE 提交前复核（2026-11-18）：Codex 复核重选/取消逻辑、5 项新增测试和文档边界，未发现阻塞本次提交的问题；重新执行全量 87 项 unittest、pip check、默认环境 API 与 main.py --help，全部通过。证据另存 .local/m23-precommit-20261118-203342/，旧报告保留。没有新增原生 R、实拍、控件或第二台 Windows 验收。
+
+本轮额外 AI 辅助：代码与提交范围复核、执行验证、维护记录、核对 Git 身份与远端、提交和推送。用户发布授权不记为李磊已亲自完成实拍或 GUI 验收。

@@ -281,6 +281,128 @@ class PipelineTests(unittest.TestCase):
             main.run(self.args())
         self.assertEqual(tracker.update.call_count, 11)
 
+    def test_reselect_real_trackers_preserves_frames_time_and_initial_roi(self):
+        for task in ("kcf", "csrt"):
+            with self.subTest(task=task):
+                args = self.args(task, output=task)
+                args.no_display = False
+                selected = (186, 140, 110, 110)
+                def select(window, image, **kwargs):
+                    self.assertLess(int(image[:50].max()), 10)
+                    image[:] = 255  # A UI implementation must not alter tracker input.
+                    return selected
+                def initialize(task, frame, roi):
+                    self.assertLess(int(frame[:50].max()), 10)
+                    return initialize_tracker(task, frame, roi)
+                with patch("main.cv2.imshow"), patch("main.cv2.destroyAllWindows"), \
+                        patch("main.cv2.getWindowProperty", return_value=1), \
+                        patch("main.cv2.waitKey", side_effect=[-1] * 7 + [ord("R")] + [-1] * 4), \
+                        patch("main.cv2.selectROI", side_effect=select), \
+                        patch("main.initialize_tracker", side_effect=initialize) as init:
+                    report = main.run(args)
+                self.assertEqual(init.call_count, 2)
+                self.assertEqual(init.call_args.args[2], selected)
+                self.assertEqual(report["initial_roi"], list(ROI))
+                self.assertEqual(report["status"], "completed")
+                self.assertEqual(report["decoded_output_frames"], 12)
+                rows = self.rows(task)
+                self.assertEqual([int(r["frame_idx"]) for r in rows], list(range(12)))
+                self.assertEqual([float(r["timestamp_s"]) for r in rows], [i / 15 for i in range(12)])
+                self.assertTrue(all(r["state"] == "UNKNOWN" and r["feature"] == "" for r in rows[8:]))
+                self.assertTrue(all(r["control_value"] == "" for r in rows))
+                with (args.out / "events.csv").open(encoding="utf-8-sig", newline="") as stream:
+                    events = list(csv.DictReader(stream))
+                self.assertEqual(len(events), 1)
+                self.assertEqual(events[0]["event"], "reset")
+                self.assertEqual(events[0]["frame_idx"], "7")
+                self.assertEqual([float(events[0][k]) for k in ("roi_x", "roi_y", "roi_w", "roi_h")], list(selected))
+
+    def test_cancel_reselection_keeps_tracker_but_clears_confirmed_motion(self):
+        args = self.args()
+        args.no_display = False
+        tracker = Mock()
+        tracker.update.side_effect = [(True, (180 + 20 * i, 140, 120, 120)) for i in range(1, 12)]
+        with patch("main.cv2.imshow"), patch("main.cv2.destroyAllWindows"), \
+                patch("main.cv2.getWindowProperty", return_value=1), \
+                patch("main.cv2.waitKey", side_effect=[-1] * 7 + [ord("r")] + [-1] * 4), \
+                patch("main.cv2.selectROI", return_value=(0, 0, 0, 0)), \
+                patch("main.initialize_tracker", return_value=tracker) as init:
+            report = main.run(args)
+        self.assertEqual(init.call_count, 1)
+        self.assertEqual(tracker.update.call_count, 11)
+        rows = self.rows()
+        self.assertEqual(rows[7]["state"], "RIGHT")
+        self.assertTrue(all(r["state"] == "UNKNOWN" and not r["feature"] for r in rows[8:]))
+        self.assertEqual(report["decoded_output_frames"], 12)
+        with (args.out / "events.csv").open(encoding="utf-8-sig", newline="") as stream:
+            event, = csv.DictReader(stream)
+        self.assertEqual(event["event"], "reset_cancelled")
+        self.assertEqual(event["roi_x"], "")
+
+    def test_reselection_failure_records_phase_and_releases_source(self):
+        args = self.args()
+        args.no_display = False
+        source = VideoSource(video=self.video)
+        with patch("main.VideoSource", return_value=source), \
+                patch("main.cv2.imshow"), patch("main.cv2.destroyAllWindows") as destroy, \
+                patch("main.cv2.getWindowProperty", return_value=1), \
+                patch("main.cv2.waitKey", return_value=ord("r")), \
+                patch("main.cv2.selectROI", return_value=ROI), \
+                patch("main.initialize_tracker", side_effect=[Mock(), TypeError("reinit bug")]):
+            with self.assertRaisesRegex(TypeError, "reinit bug"):
+                main.run(args)
+        self.assertFalse(source.capture.isOpened())
+        destroy.assert_called_once()
+        report = json.loads((args.out / "run.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["status"], "failed")
+        self.assertEqual(report["failure_phase"], "tracker_reinit")
+        self.assertEqual(report["processed_frames"], 1)
+        with (args.out / "events.csv").open(encoding="utf-8-sig", newline="") as stream:
+            self.assertEqual(list(csv.DictReader(stream)), [])
+
+    def test_eval_loop_ignores_r_without_enabling_formal_diagnostics(self):
+        args = self.args()
+        args.no_display = False
+        # CLI still rejects --eval until controls exist. Exercise its future
+        # loop guard directly; this does not make diagnostic output eligible.
+        args.eval = True
+        with patch("main.cv2.imshow"), patch("main.cv2.destroyAllWindows"), \
+                patch("main.cv2.getWindowProperty", return_value=1), \
+                patch("main.cv2.waitKey", return_value=ord("R")), \
+                patch("main.cv2.selectROI") as select:
+            report = main.run(args)
+        select.assert_not_called()
+        self.assertFalse(report["evaluation_eligible"])
+        self.assertEqual(report["processed_frames"], 12)
+
+    def test_camera_repeated_roi_pauses_do_not_warm_history_or_rewrite_time(self):
+        args = self.args()
+        args.video, args.camera, args.no_display = None, 0, False
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        times = [0.0, 0.5, 10.0, 10.1, 20.0, 20.5]
+        source = Mock(is_video=False, fps=30.0, reported_fps=30.0,
+                      expected_frames=None, backend="synthetic")
+        source.read.side_effect = [(i, t, frame.copy()) for i, t in enumerate(times)]
+        tracker = Mock()
+        tracker.update.return_value = (True, ROI)
+        with patch("main.VideoSource", return_value=source), \
+                patch("main.initialize_tracker", return_value=tracker) as init, \
+                patch("main.cv2.imshow"), patch("main.cv2.destroyAllWindows"), \
+                patch("main.cv2.getWindowProperty", return_value=1), \
+                patch("main.cv2.waitKey", side_effect=[-1, ord("r"), -1, ord("R"), -1, ord("q")]), \
+                patch("main.cv2.selectROI", side_effect=[ROI, (0, 0, 0, 0)]):
+            report = main.run(args)
+        rows = self.rows()
+        self.assertEqual(init.call_count, 2)
+        self.assertEqual([float(r["timestamp_s"]) for r in rows], times)
+        self.assertEqual([r["state"] for r in rows], ["UNKNOWN", "STILL", "UNKNOWN", "UNKNOWN", "UNKNOWN", "STILL"])
+        self.assertEqual(report["decoded_output_frames"], 6)
+        source.release.assert_called_once()
+        with (args.out / "events.csv").open(encoding="utf-8-sig", newline="") as stream:
+            events = list(csv.DictReader(stream))
+        self.assertEqual([e["event"] for e in events], ["reset", "reset_cancelled", "quit"])
+        self.assertEqual([e["frame_idx"] for e in events], ["1", "3", "5"])
+
     def test_invalid_cli_combinations(self):
         base = ["--task", "kcf", "--student", "lilei", "--out", "unused"]
         cases = [[], ["--video", "a", "--camera", "0"], ["--camera", "0", "--no-display"],

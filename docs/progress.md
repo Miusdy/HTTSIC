@@ -1,6 +1,6 @@
 # 开发进度
 
-更新：2026-11-17（Asia/Shanghai）。开发人员：李磊（lilei）。本轮完成 baseline/improved 配置复用及 M5.4-AUTO 自动检查；开发基线 dc1c001；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。全量 82 项测试通过。没有个人视频样本及 X 组件，M5.4 正式实验审计仍为 BLOCKED_EXTERNAL；AI 实际辅助见 docs/contributions.md。
+更新：2026-11-18（Asia/Shanghai）。开发人员：李磊（lilei）。本轮完成 M2.3-CORE 的 R 重选/取消/动作重新预热与事件记录，开发基线 c084103；87 项测试通过。widgets/overlay 仍缺，M2.3 完整集成保持 BLOCKED_EXTERNAL；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。AI 实际辅助见 docs/contributions.md。
 
 下表保留全项目进度便于交接，不表示本工作线负责全部任务。当前执行范围为 `[L]`、`[P:李磊]` 和联合任务中的李磊部分；徐文杰组件作为协作依赖跟踪。
 
@@ -17,12 +17,13 @@
 | M1.3 | DONE | 李磊 | --no-display、合成生成逻辑、tests/test_pipeline.py、CSV/视频读回验证 | 两种真实 tracker 各处理 12 帧，CSV/解码帧数一致；mp4v/MP4 和 MJPG/AVI、空格路径通过；.local/m1-20261116/unittest.txt | 仅软件验证，不产生课程实验或个人真值 |
 | M2.1 | DONE | 李磊 | motion.py；main.load_config 完整字段校验；tests/test_motion.py | 19 项新增测试＋15 项 M1 回归，共 34 项通过；.local/m21-precommit-20261116-114547/unittest.txt | 动作现已接入诊断主循环；不代表手部效果或控件联调通过 |
 | M2.2 | TODO | 徐文杰 | — | — | widgets/overlay 与 test_widgets 待本人开发 |
-| M2.3 | BLOCKED_EXTERNAL | 李磊 | 接口已由 roadmap 4.1 固定 | docs/acceptance.md 的 M2.1 交接约定 | 缺 X 的 widgets/overlay；R/取消/控件接入未实现，本轮不接管组件 |
+| M2.3 | BLOCKED_EXTERNAL | 李磊 | R 基础逻辑已实现，见 M2.3-CORE | 87 项自动测试；原生 R 操作待验收 | 缺 X 的 widgets/overlay；控件值保持、控制 dt 与完整显示联调待完成 |
+| M2.3-CORE | DONE | 李磊 | main.py 的 R 重选、取消保留 tracker、重预热、reset/reset_cancelled 事件；循环内 eval 禁 R | .local/m23-core-20261118-203208/unittest.txt；新增 5 项，全量 87 项通过 | DONE 限软件逻辑与 synthetic/mock 验证；CLI --eval 仍拒绝，原生 GUI/控件验收未完成 |
 | M2.4 | BLOCKED_EXTERNAL | 李磊/徐文杰 | motion 单元测试部分已通过 | 34 项自动测试日志；不含 widget 测试 | 待控件组件与两种任务真实短片，再完成联合回归 |
 | M3.1 | DONE | 李磊 | result_io.py；tests/test_result_io.py；复用 video_io 的 writer/解码检查 | 11 项新增测试＋34 项回归，共 45 项通过；.local/m31-20261117-102014/unittest.txt | 本轮已接入诊断主流程，不代表完整控件闭环完成 |
-| M3.2 | BLOCKED_EXTERNAL | 李磊 | 诊断主流程已实现，见 M3.2-CORE | 49 项测试通过；.local/m32-20261117-103006/unittest.txt | 完整 control_value/overlay/R 仍缺 M2.3；不以留空控件值的诊断运行冒充完整正式结果 |
+| M3.2 | BLOCKED_EXTERNAL | 李磊 | 诊断主流程已实现，见 M3.2-CORE | 49 项测试通过；.local/m32-20261117-103006/unittest.txt | 完整 control_value/overlay 及 R 控件联调仍缺 M2.3；不以留空控件值的诊断运行冒充完整正式结果 |
 | M3.2-CORE | DONE | 李磊 | main.py 接入 MotionJudge/ResultWriter，真实状态、ROI/配置/版本、退出事件、异常阶段 | 两任务真实 tracker 闭环；注入框配合真实 judge 的动作/重预热；退出/故障检查 | 控件值明确留空，evaluation_eligible=false；仅完成不依赖 X 的部分 |
-| M3.3 | BLOCKED_EXTERNAL | 李磊 | 诊断成对重跑已完成，见 M3.3-CORE | 51 项 unittest 通过；docs/acceptance.md | 完整 control_value/overlay/R 结果重跑待 M2.3；实拍效果另归 M1.2 |
+| M3.3 | BLOCKED_EXTERNAL | 李磊 | 诊断成对重跑已完成，见 M3.3-CORE | 51 项 unittest 通过；docs/acceptance.md | 完整 control_value/overlay 及 R 控件结果重跑待 M2.3；实拍效果另归 M1.2 |
 | M3.3-CORE | DONE | 李磊 | tests/test_pipeline.py：两种真实 tracker 独立进程成对重跑、复用已保存 ROI/配置、完整结果防覆盖 | .local/m33-20261117-103641/unittest.txt；每次 18 行预测/18 帧解码，坐标/索引/时间戳一致，原文件哈希不变 | 仅 synthetic motion_diagnostic 软件验收，不是个人实验 |
 | M4.1 | TODO | 徐文杰 | — | — | record.py、模板及采集指南待本人开发 |
 | M4.2 | DONE | 李磊 | prepare_data.py、tests/test_prepare_data.py：计划校验、裁剪/复制/排除、实际日志、原片只读 | 9 项新增测试，全量 60 项通过；.local/m42-20261117-160015/ | 仅 synthetic 软件验证；真实个人素材待提供 |
@@ -38,9 +39,9 @@ M0 尚不整体标为 DONE，但李磊负责的 M0 开发与本机环境工作�
 
 配置说明：两份 JSON 保留 roadmap 4.3 的 12 个公共字段与默认值，由 CLI --task 选择。M2.1 将 load_io_config 更名为 load_config，校验完整字段、数值类型/范围、编码组合，以及 eval_warmup_s 至少覆盖 window_s＋confirm_s。M5.1 已增加 --variant baseline|improved（默认 improved）；baseline 仅覆盖 ema_alpha=1.0、confirm_s=0.0，保持共同 eval_warmup_s 并保存最终配置。未进行实拍调参。
 
-当前主循环输出 predictions.csv、run.json、events.csv、annotated.mp4（或 .avi），通过真实 MotionJudge 产生动作状态。新运行不再写 raw_boxes.csv/tracked 视频/m1_run.json，历史结果不修改；原始面积可由 predictions 的 w*h 复算。因缺少 X 组件，输出明确为 motion_diagnostic，control_available=false、evaluation_eligible=false、control_value 留空；这仅是诊断扩展，不是完整正式结果契约。processing_ms 只计 tracker update 与 judge，排除 I/O/绘制/等待，首帧留空；缺少 control 耗时不能称为完整算法 FPS。--eval 仍拒绝，R/控件/完整 overlay 待 M2.3，不将 M3 整体标为完成。
+当前主循环输出 predictions.csv、run.json、events.csv、annotated.mp4（或 .avi），通过真实 MotionJudge 产生动作状态。新运行不再写 raw_boxes.csv/tracked 视频/m1_run.json，历史结果不修改；原始面积可由 predictions 的 w*h 复算。因缺少 X 组件，输出明确为 motion_diagnostic，control_available=false、evaluation_eligible=false、control_value 留空；这仅是诊断扩展，不是完整正式结果契约。processing_ms 只计 tracker update 与 judge，排除 I/O/绘制/等待，首帧留空；缺少 control 耗时不能称为完整算法 FPS。--eval 仍拒绝；R 基础逻辑已完成，控件/完整 overlay 与控制 dt 待 M2.3 联调，不将 M3 整体标为完成。
 
-后续任务：X 的 widgets/overlay 到位后推进 M2.3/M2.4，补齐真实 control_value、control 耗时与 R 事件，解除诊断限制后验收完整 M3.2/M3.3；真实短片提供后补 M1.2。M4.2、M5.1 与 M5.4 自动检查已完成；个人数据就绪后开展 M5.3，再用 --audit 核验本人正式实验并人工审核调参历史。固定接口以 roadmap 4.1 为准；第二台设备问题只影响对应验收项。
+后续任务：X 的 widgets/overlay 到位后推进 M2.3/M2.4，补齐真实 control_value、control 耗时、ROI 暂停后的控制 dt 与 R 控件值保持，解除诊断限制后验收完整 M3.2/M3.3；真实短片提供后补 M1.2。M4.2、M5.1 与 M5.4 自动检查已完成；个人数据就绪后开展 M5.3，再用 --audit 核验本人正式实验并人工审核调参历史。固定接口以 roadmap 4.1 为准；第二台设备问题只影响对应验收项。
 
 M3.1 验证（2026-11-17）：ResultWriter 使用上下文管理释放 CSV/video，逐帧成对写出，按契约校验首帧、LOST/UNKNOWN 空值及连续索引；事件即使为空也保留表头；run.json 保存配置快照、版本及可取得的 Git HEAD/工作区修改状态，不把 HEAD 冒充未提交代码版本。正常结束须显式 finish，默认退出为 interrupted；完成前实际解码视频，失败不会标 completed。支持 UTF-8 BOM CSV、JSON 非有限值转 null，非空目录拒绝覆盖。main.py 和 X 模块未改动，未生成真实个人成果。用户随后授权复核并提交本地 Git，提交标识以 Git 历史为准，不推送远端。
 
@@ -100,3 +101,5 @@ evaluate.py --audit 要求 --student 与 --frozen-config（保留的 improved JS
 证据 .local/m54-20261117-161711/：82 项 unittest（新增 8 项）、pip check、默认环境 API、main.py/evaluate.py --help、git diff --check 通过。测试均为临时 synthetic fixture，无个人课程素材、真值或正式指标；没有改动 X 主责文件，没有提交或推送。
 
 M5.4 自动检查提交前复核（2026-11-17）：Codex 审查配置派生、成对审计、8 项新增测试及文档边界，未发现阻塞本次提交的问题；重新执行全量 82 项 unittest、pip check、默认环境 API 检查及 main.py/evaluate.py --help，全部通过。证据另存 .local/m54-precommit-20261117-162314/，保留旧报告。未修改依赖或环境，未新增实拍、学生本人或第二台 Windows 验收。
+
+M2.3-CORE 提交前复核（2026-11-18）：Codex 复核重选/取消逻辑、5 项新增测试和文档边界，未发现阻塞本次提交的问题；重新执行全量 87 项 unittest、pip check、默认环境 API 与 main.py --help，全部通过。证据另存 .local/m23-precommit-20261118-203342/，旧报告保留。没有新增原生 R、实拍、控件或第二台 Windows 验收。
