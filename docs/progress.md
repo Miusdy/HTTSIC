@@ -16,7 +16,7 @@
 | M1.2 | BLOCKED_EXTERNAL | 李磊 | 原始框现记录于 predictions.csv，面积可由 w*h 复算；旧 raw_boxes.csv 不改动 | 用户于 2026-11-16 明确暂时没有短片 | 待真实横移、远近短片；未验证手部跟随效果或 CSRT 真实尺度曲线，synthetic 不能替代 |
 | M1.3 | DONE | 李磊 | --no-display、合成生成逻辑、tests/test_pipeline.py、CSV/视频读回验证 | 两种真实 tracker 各处理 12 帧，CSV/解码帧数一致；mp4v/MP4 和 MJPG/AVI、空格路径通过；.local/m1-20261116/unittest.txt | 仅软件验证，不产生课程实验或个人真值 |
 | M2.1 | DONE | 李磊 | motion.py；main.load_config 完整字段校验；tests/test_motion.py | 19 项新增测试＋15 项 M1 回归，共 34 项通过；.local/m21-precommit-20261116-114547/unittest.txt | 动作现已接入诊断主循环；不代表手部效果或控件联调通过 |
-| M2.2 | TODO | 徐文杰 | — | — | widgets/overlay 与 test_widgets 待本人开发 |
+| M2.2 | DONE | 徐文杰 | widgets.py、overlay.py、tests/test_widgets.py、tests/test_overlay.py | 54 项单元测试；突变验证覆盖冻结、边界钳制、方向映射、状态配色与“输入画面不可修改” | 仅单元验证；接入主循环另提 PR |
 | M2.3 | BLOCKED_EXTERNAL | 李磊 | R 基础逻辑已实现，见 M2.3-CORE | 87 项自动测试；原生 R 操作已在 M6.2 本机复验 | 缺 X 的 widgets/overlay；控件值保持、控制 dt 与完整显示联调待完成 |
 | M2.3-CORE | DONE | 李磊 | main.py 的 R 重选、取消保留 tracker、重预热、reset/reset_cancelled 事件；循环内 eval 禁 R | .local/m23-core-20261118-203208/unittest.txt；新增 5 项，全量 87 项通过 | DONE 限软件逻辑与 synthetic/mock 验证；CLI --eval 仍拒绝；原生 R 已补验，控件验收未完成 |
 | M2.4 | BLOCKED_EXTERNAL | 李磊/徐文杰 | motion 单元测试部分已通过 | 34 项自动测试日志；不含 widget 测试 | 待控件组件与两种任务真实短片，再完成联合回归 |
@@ -25,7 +25,7 @@
 | M3.2-CORE | DONE | 李磊 | main.py 接入 MotionJudge/ResultWriter，真实状态、ROI/配置/版本、退出事件、异常阶段 | 两任务真实 tracker 闭环；注入框配合真实 judge 的动作/重预热；退出/故障检查 | 控件值明确留空，evaluation_eligible=false；仅完成不依赖 X 的部分 |
 | M3.3 | BLOCKED_EXTERNAL | 李磊 | 诊断成对重跑已完成，见 M3.3-CORE | 51 项 unittest 通过；docs/acceptance.md | 完整 control_value/overlay 及 R 控件结果重跑待 M2.3；实拍效果另归 M1.2 |
 | M3.3-CORE | DONE | 李磊 | tests/test_pipeline.py：两种真实 tracker 独立进程成对重跑、复用已保存 ROI/配置、完整结果防覆盖 | .local/m33-20261117-103641/unittest.txt；每次 18 行预测/18 帧解码，坐标/索引/时间戳一致，原文件哈希不变 | 仅 synthetic motion_diagnostic 软件验收，不是个人实验 |
-| M4.1 | TODO | 徐文杰 | — | — | record.py、模板及采集指南待本人开发 |
+| M4.1 | DONE | 徐文杰 | record.py、docs/collection-guide.md、docs/report-template.md、data/README.md | 22 项单元测试（合成帧与模拟 capture，不打开摄像头）；manifest 字段复用 prepare_data 同一定义 | 本机摄像头硬件不可用，真实采集与帧率稳定性未验证 |
 | M4.2 | DONE | 李磊 | prepare_data.py、tests/test_prepare_data.py：计划校验、裁剪/复制/排除、实际日志、原片只读 | 9 项新增测试，全量 60 项通过；.local/m42-20261117-160015/ | 仅 synthetic 软件验证；真实个人素材待提供 |
 | M4.3 | BLOCKED_EXTERNAL | 各自 | — | 用户明确暂无视频样本 | 待个人采集、清洗、划分及人工标注，不替徐文杰生成个人成果 |
 | M5.1 | DONE | 李磊 | evaluate.py、tests/test_evaluate.py；main.py 的 variant/生效配置记录 | 新增 14 项，全量 74 项测试通过；.local/m51-20261117-160540/unittest.txt | 仅软件及 synthetic fixture 验证；现有诊断结果仍不可正式评估 |
@@ -33,7 +33,7 @@
 | M5.3 | BLOCKED_EXTERNAL | 各自 | — | 无个人素材/人工标注，控件组件未到位 | 李磊仅负责本人调参/正式实验，不生成徐文杰个人成果 |
 | M5.4 | BLOCKED_EXTERNAL | 李磊 | 自动检查见 M5.4-AUTO | 尚无个人正式成对实验 | 待个人素材、人工标注、X 组件及调参历史人工核验 |
 | M5.4-AUTO | DONE | 李磊 | evaluate.py --audit；main.variant_config 共用完整配置校验和成对派生 | 新增 8 项，全量 82 项 unittest 通过；.local/m54-20261117-161711/ | 仅 synthetic 软件验证；自动检查不能证明未查看测试结果调参 |
-| M6.1 | TODO | 徐文杰 | — | — | README、采集指南及报告模板待本人完成 |
+| M6.1 | DONE | 徐文杰 | README.md、docs/collection-guide.md、docs/report-template.md | 逐条执行 README 命令：pip check、环境自检、全量 unittest 均通过 | 文档命令未在真实素材下复验 |
 | M6.2 | BLOCKED_EXTERNAL | 李磊 | 实机验收表、本机诊断复验、第二台复验步骤 | docs/acceptance.md 的 M6.2 当前验收表；docs/environment.md | 第二台 Windows 证据、真实短片与完整控件组件仍缺 |
 | M6.2-LOCAL | DONE | 李磊 | 当前诊断功能本机复验；两种 tracker 原生 R/Q、首次 ROI 确认/取消、结果核验 | .local/m62-20261118/；87 项测试，KCF 455 帧、CSRT 443 帧读回一致 | 仅本机诊断范围；不是完整产品、手部效果或第二台验收 |
 | M6.3 | BLOCKED_EXTERNAL | 各自 | — | — | 本人真实素材、实验、报告和演示待完成 |
