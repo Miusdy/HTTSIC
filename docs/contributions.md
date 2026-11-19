@@ -82,6 +82,14 @@ Codex 辅助：检查私有目标仓库与权限、核对已连接 GitHub 账号
 - 未验证：真实摄像头采集、真实窗口交互、实拍素材下的动作效果、任何正式指标。
 - 本阶段未改动 `main.py` 或任何李磊主责文件；接入作为独立 PR 提出。
 
+## 控件接入（2026-11-19）
+
+- 开发人员：徐文杰（xuwenjie）。任务/模块：M2.3 [L] 的控件接入，记为**协作完善**，不主张该里程碑主责。
+- 改动范围：仅在 M2.3-CORE 已有的 R 重选基础上补 `output_profile=interactive_control`、`control_value` 逐帧写入、显示链路改用 `overlay` + `widgets`、控制 dt 在首帧与 reset 后归零、`--eval` 改为仅视频生效。**R 键实现沿用李磊版本，未重写**。
+- 连带更新：`tests/test_pipeline.py` 与 `tests/test_evaluate.py` 中因契约变化失效的断言（原断言 `control_value` 恒空、`profile=motion_diagnostic`、`evaluation_eligible=false`、`--eval` 必报错），改为校验新的可评估契约；新增 `tests/test_control_integration.py` 9 项。
+- AI 辅助：Codex 完成接线、测试更新与端到端核验。**本人尚未手工操作验收**。
+- 未验证：真实窗口 R 拖拽、实拍 CSRT 尺度响应、任何正式指标。
+
 ## 后续记录要求
 
 每次代码提交追加真实条目，包含开发人员、roadmap 任务 ID、文件/功能、AI 实际参与、执行过的验证、待人工验收项，以及提交后可查证的 commit 标识。不要预填不存在的提交哈希、实验结果或个人贡献。

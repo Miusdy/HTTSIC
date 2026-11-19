@@ -5,6 +5,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -75,11 +76,17 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual(rows[0]["bbox_valid"], "1")
                 self.assertEqual(rows[0]["state"], "UNKNOWN")
                 self.assertEqual(rows[0]["processing_ms"], "")
-                self.assertTrue(all(row["control_value"] == "" for row in rows))
-                self.assertEqual(report["output_profile"], "motion_diagnostic")
-                self.assertFalse(report["evaluation_eligible"])
-                self.assertFalse(report["control_available"])
-                self.assertEqual(report["processing_scope"], "tracker_update_and_motion")
+                # Controls are integrated: every frame carries a finite value
+                # inside the task's range instead of an empty column.
+                values = [float(row["control_value"]) for row in rows]
+                self.assertTrue(all(math.isfinite(value) for value in values))
+                low, high = ((0.0, 1.0) if task == "kcf" else (20.0, 90.0))
+                self.assertTrue(all(low <= value <= high for value in values))
+                self.assertEqual(values[0], 0.5 if task == "kcf" else 45.0)
+                self.assertEqual(report["output_profile"], "interactive_control")
+                self.assertTrue(report["evaluation_eligible"])
+                self.assertTrue(report["control_available"])
+                self.assertEqual(report["processing_scope"], "tracker_update_motion_and_control")
                 self.assertEqual(report["initial_roi"], list(ROI))
                 self.assertEqual(report["config"], main.load_config(task))
                 self.assertEqual(report["clean_id"], self.video.stem)
@@ -156,13 +163,13 @@ class PipelineTests(unittest.TestCase):
                     self.assertEqual(report["config"], config)
                     self.assertEqual(report["source_fps"], fps)
                     self.assertEqual(report["write_fps"], fps)
-                    self.assertFalse(report["evaluation_eligible"])
+                    self.assertTrue(report["evaluation_eligible"])
                     self.assertEqual([int(row["frame_idx"]) for row in rows], list(range(source_count)))
                     self.assertEqual([float(rows[0][key]) for key in ("x", "y", "w", "h")], scaled_roi)
                     for index, row in enumerate(rows):
                         self.assertAlmostEqual(float(row["timestamp_s"]), index / fps, places=12)
                         self.assertEqual(row["bbox_valid"], "1")
-                        self.assertEqual(row["control_value"], "")
+                        self.assertTrue(math.isfinite(float(row["control_value"])))
                         if index:
                             self.assertEqual(row["tracker_ok"], "1")
                     with (output / "events.csv").open(encoding="utf-8-sig", newline="") as stream:
@@ -309,7 +316,7 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual([int(r["frame_idx"]) for r in rows], list(range(12)))
                 self.assertEqual([float(r["timestamp_s"]) for r in rows], [i / 15 for i in range(12)])
                 self.assertTrue(all(r["state"] == "UNKNOWN" and r["feature"] == "" for r in rows[8:]))
-                self.assertTrue(all(r["control_value"] == "" for r in rows))
+                self.assertTrue(all(math.isfinite(float(r["control_value"])) for r in rows))
                 with (args.out / "events.csv").open(encoding="utf-8-sig", newline="") as stream:
                     events = list(csv.DictReader(stream))
                 self.assertEqual(len(events), 1)
@@ -372,7 +379,7 @@ class PipelineTests(unittest.TestCase):
                 patch("main.cv2.selectROI") as select:
             report = main.run(args)
         select.assert_not_called()
-        self.assertFalse(report["evaluation_eligible"])
+        self.assertTrue(report["evaluation_eligible"])
         self.assertEqual(report["processed_frames"], 12)
 
     def test_camera_repeated_roi_pauses_do_not_warm_history_or_rewrite_time(self):
@@ -408,12 +415,15 @@ class PipelineTests(unittest.TestCase):
         cases = [[], ["--video", "a", "--camera", "0"], ["--camera", "0", "--no-display"],
                  ["--video", "a", "--no-display"], ["--camera", "-1"],
                  ["--video", "a", "--fps", "nan"], ["--camera", "0", "--fps", "15"],
-                 ["--video", "a", "--camera-backend", "auto"], ["--video", "a", "--eval"]]
+                 ["--video", "a", "--camera-backend", "auto"], ["--camera", "0", "--eval"]]
         for extra in cases:
             with self.subTest(extra=extra), redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as raised:
                     main.parse_args(base + extra)
                 self.assertEqual(raised.exception.code, 2)
+
+        # --eval is allowed for video runs and only blocked for cameras.
+        self.assertTrue(main.parse_args(base + ["--video", "a", "--eval"]).eval)
 
     def test_bad_roi_and_mirror_fail_explicitly(self):
         for roi in ((-1, 0, 20, 20), (0, 0, 0, 20), (620, 0, 30, 30)):

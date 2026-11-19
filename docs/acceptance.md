@@ -312,3 +312,33 @@ M6.2-LOCAL DONE 仅表示本表可验证的诊断范围；M6.2 整体 BLOCKED_EX
 
 未覆盖：真实摄像头采集、真实窗口交互、实拍手部素材下的任何效果与指标。
 
+## 控件接入验收（2026-11-19）
+
+开发人员：徐文杰（xuwenjie）。接入属 M2.3 [L] 的协作完善。验证由 Codex 执行，**未记录本人手工操作验收**。
+
+### 端到端结果
+
+`main.py --task kcf --video <40 帧合成平移视频> --roi 20 180 120 120 --no-display`
+
+| 检查项 | 结果 |
+|---|---|
+| 首帧 `control_value` | 0.5（滑块初始值） |
+| 全过程范围 | [0.5, 1.0]，未越界 |
+| UNKNOWN 帧 | 控件保持 0.5 不变 |
+| 跟随 RIGHT | 末帧升至 1.0 |
+| `run.json` | `output_profile=interactive_control`、`control_available=true`、`evaluation_eligible=true`、`pending_components=[]` |
+
+**CSRT 路径的限制**：同一合成序列上全程 STILL、控件保持 45.0。原因是 CSRT 框尺寸始终停在 120×120，未跟随目标缩放；纯色与带纹理两种构造都试过，尺度估计均未收敛。这是素材局限而非接入错误，实拍远近素材下的表现待补。
+
+### R 键与 dt
+
+R 键沿用 M2.3-CORE 的实现，本次仅追加 `reset_pending`，使重选后的第一帧不推进控件。取消与成功两条路径的事件内容、历史重置由 `tests/test_control_integration.py` 断言。
+
+### 带控件的成对重跑
+
+同视频同 ROI 两次独立运行：均 40 帧，比对 11 列（排除运行时 `processing_ms`）差异 0，内容哈希一致。
+
+### 未覆盖
+
+真实窗口下的 R 拖拽、真实摄像头采集、实拍素材下的动作判定与 CSRT 尺度响应、任何正式指标。
+
