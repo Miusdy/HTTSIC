@@ -286,9 +286,12 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual(report['variant'], 'baseline')
         self.assertEqual(report['config']['ema_alpha'], 1)
         self.assertEqual(report['config']['confirm_s'], 0)
-        self.assertFalse(report['evaluation_eligible'])
+        self.assertTrue(report['evaluation_eligible'])
+        # --eval is accepted for video runs and stays rejected for cameras.
+        main.parse_args(['--task', 'kcf', '--student', 'lilei', '--video', 'x.avi',
+                         '--out', 'out', '--eval'])
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            main.parse_args(['--task', 'kcf', '--student', 'lilei', '--video', 'x.avi',
+            main.parse_args(['--task', 'kcf', '--student', 'lilei', '--camera', '0',
                              '--out', 'out', '--eval'])
 
     def audit_fixture(self):

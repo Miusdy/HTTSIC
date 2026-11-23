@@ -231,3 +231,7 @@ git rev-parse HEAD > "$RecheckDir/commit.txt"
 GUI 操作：关闭首个显示窗口，拖拽 ROI 并 Enter，在取消窗口按 Esc。摄像头命令只读取 5 帧，不显示、不保存；设备不可用时不自动遍历后端或修改权限设置，保存失败信息并保留该项阻塞。随后按 acceptance.md 的合成视频步骤，用本机的新路径执行两种 task 的首次 ROI、R 确认/取消、Q，检查 events、run 状态、预测/解码数量；完整控件和 --eval 等组件到位后再测。
 
 交接需记录：操作者、执行日期、Windows/Python/包版本、commit、每项命令及退出码、GUI 实际操作与结果、设备异常、报告路径。原始绝对路径及报告留在被忽略的 .local；汇总只写脱敏版本和结果。由李磊核对后更新两台机器表，Codex 可辅助核查但不得代填第二台结果或学生本人验收。第二台 Python 若不同，只记录该实际组合，不据本机结果推断兼容。
+
+## PR #3 软件修复环境复验（2026-11-23）
+
+开发人员：李磊（lilei）；Codex 在独立修复工作树加载既有本机配置，使用原 Miniconda base Python 3.14.10 x64 和精确依赖，未安装或变更环境。pip check、双 tracker API、mp4v/MP4、MJPG/AVI 逐帧解码及绘图通过；202 项 unittest 和 main.py/record.py --help 通过。报告位于该工作树 .local/pr3-fix-environment.json，测试日志 .local/pr3-fix-tests.txt。本轮未打开真实摄像头或原生 GUI，不能替代实拍或第二台机器证据。

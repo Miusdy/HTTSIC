@@ -1,4 +1,8 @@
-"""Tracking/motion diagnostic entry point; control integration is pending M2.3."""
+"""Tracking, motion and control entry point.
+
+The motion state drives a virtual control (KCF slider, CSRT circle); the tracker
+box, the state text and the control are drawn through ``overlay`` and ``widgets``.
+"""
 
 import argparse
 from contextlib import ExitStack
@@ -10,20 +14,22 @@ from time import perf_counter
 
 import cv2
 
+import overlay
+import widgets
 from motion import MotionJudge, validate_motion_config
 from result_io import ResultWriter, make_run_metadata
 from tracking import TrackingError, bbox_valid, initialize_tracker, validate_roi
 from video_io import VideoIOError, VideoSource, positive_fps, resize_frame
 
 
-WINDOW = "HTTSIC motion diagnostic - Q: quit, R: reselect"
+WINDOW = "HTTSIC - Q: quit, R: reselect"
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=(
-        "KCF/CSRT motion diagnostics: predictions.csv, events.csv, run.json and annotated video. "
-        "R reselects ROI in display mode. Controls/overlay are pending M2.3; "
-        "control_value is empty. Not for formal evaluation."))
+        "KCF/CSRT tracking with motion state and a virtual control: "
+        "predictions.csv, events.csv, run.json and annotated video. "
+        "R reselects the ROI in display mode."))
     parser.add_argument("--task", choices=("kcf", "csrt"), required=True)
     parser.add_argument("--student", choices=("lilei", "xuwenjie"), required=True)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -37,7 +43,8 @@ def parse_args(argv=None):
     parser.add_argument("--no-display", action="store_true")
     parser.add_argument("--fps", type=float, help="Fallback only when video FPS metadata is invalid")
     parser.add_argument("--camera-backend", choices=("auto", "dshow", "msmf"), default=None)
-    parser.add_argument("--eval", action="store_true", help="Unavailable until control integration and formal validation")
+    parser.add_argument("--eval", action="store_true",
+                        help="Video-only evaluation mode; disables R reselection")
     args = parser.parse_args(argv)
     if args.no_display and (args.video is None or args.roi is None):
         parser.error("--no-display requires --video and --roi")
@@ -47,8 +54,8 @@ def parse_args(argv=None):
         parser.error("--camera-backend is only valid with --camera")
     if args.fps is not None and (args.video is None or not positive_fps(args.fps)):
         parser.error("--fps requires --video and a finite positive value")
-    if args.eval:
-        parser.error("Motion diagnostics cannot be formally evaluated; control integration is pending M2.3")
+    if args.eval and args.video is None:
+        parser.error("--eval requires --video")
     return args
 
 
@@ -101,9 +108,9 @@ def run(args):
     config = load_config(args.task, args.config, args.variant)
     metadata = make_run_metadata(student=args.student, task=args.task, config=config,
                                  video=args.video, camera=args.camera)
-    metadata.update(variant=args.variant, stage="M3.2", output_profile="motion_diagnostic", control_available=False,
-                    evaluation_eligible=False, pending_components=["widgets", "overlay"],
-                    processing_scope="tracker_update_and_motion", phase="input_open")
+    metadata.update(variant=args.variant, stage="M2.3", output_profile="interactive_control",
+                    control_available=True, evaluation_eligible=True, pending_components=[],
+                    processing_scope="tracker_update_motion_and_control", phase="input_open")
     with ResultWriter(args.out, metadata) as result:
         report = result.report
         with ExitStack() as stack:
@@ -132,6 +139,11 @@ def run(args):
             report["phase"] = "tracker_init"
             tracker = initialize_tracker(args.task, frame, roi)
             judge = MotionJudge(args.task, config)
+            control = widgets.initial_control(args.task)
+            # dt only means something between two consecutive frames: the first
+            # frame and the frame right after a reset contribute no motion.
+            previous_timestamp = None
+            reset_pending = True
             report["phase"] = "video_open"
             result.open_video(size, source.fps)
             end_status, reason = "failed", "exception"
@@ -148,22 +160,32 @@ def run(args):
                     ok, valid = bool(ok), bbox_valid(box)
                 observed = box if (ok is not False and valid) else None
                 motion = judge.update(observed, timestamp, size[0])
+                state = motion["state"]
+
+                if reset_pending or previous_timestamp is None:
+                    dt = 0.0
+                    reset_pending = False
+                else:
+                    dt = timestamp - previous_timestamp
+                previous_timestamp = timestamp
+                control = widgets.update_control(args.task, state, dt, control, config)
                 processing_ms = None if index == 0 else (perf_counter() - started) * 1000
+                processing_fps = 1000 / processing_ms if processing_ms and processing_ms > 0 else None
+
                 row = dict(frame_idx=index, timestamp_s=timestamp,
                            tracker_ok=None if ok is None else int(ok), bbox_valid=int(valid),
                            x=None, y=None, w=None, h=None, feature=motion["feature"],
-                           state=motion["state"], control_value=None, processing_ms=processing_ms)
+                           state=state, control_value=control, processing_ms=processing_ms)
                 if observed is not None:
                     row.update(zip(("x", "y", "w", "h"), map(float, observed)))
-                # Retain the existing minimal diagnostic drawing; X owns the full overlay.
                 report["phase"] = "drawing"
-                canvas = frame.copy()
-                label = motion["state"]
-                if observed is not None:
-                    x, y, w, h = (round(v) for v in observed)
-                    cv2.rectangle(canvas, (x, y), (x + w, y + h), (0, 255, 0), 2)
-                cv2.putText(canvas, f"DIAGNOSTIC {args.task.upper()} {label} | Q: quit, R: reselect", (12, 25),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 1)
+                # draw_overlay returns a copy, so the tracker keeps reading the
+                # undrawn frame on the next iteration.
+                canvas = overlay.draw_overlay(frame, observed, state, {
+                    "task": args.task, "fps": processing_fps,
+                    "processing_ms": processing_ms, "frame_idx": index,
+                    "feature": motion["feature"]})
+                widgets.draw_control(canvas, args.task, control)
                 report["phase"] = "frame_write"
                 result.write_frame(row, canvas)
                 if not args.no_display:
@@ -192,6 +214,7 @@ def run(args):
                         # the next observation, so ROI pause time cannot warm up the
                         # camera history. Source indices/timestamps stay untouched.
                         judge.reset()
+                        reset_pending = True
                 report["phase"] = "input_read"
                 item = source.read()
                 if item is not None:
