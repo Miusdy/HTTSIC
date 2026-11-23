@@ -96,6 +96,41 @@ class ControlIntegrationTests(unittest.TestCase):
 
     # ---- R reselection ----------------------------------------------
 
+    def test_processing_timing_includes_control_but_excludes_drawing(self):
+        clock = [0.0]
+        update = main.widgets.update_control
+        draw = main.overlay.draw_overlay
+        metrics = []
+
+        def timed_update(*args):
+            clock[0] += 0.050
+            return update(*args)
+
+        def timed_draw(*args):
+            metrics.append(args[3])
+            clock[0] += 0.200
+            return draw(*args)
+
+        with patch.object(main, 'perf_counter', side_effect=lambda: clock[0]), \
+                patch.object(main.widgets, 'update_control', side_effect=timed_update), \
+                patch.object(main.overlay, 'draw_overlay', side_effect=timed_draw):
+            report = main.run(self.args(output='timing'))
+        rows = self.rows('timing')
+        self.assertEqual(rows[0]['processing_ms'], '')
+        self.assertIsNone(metrics[0]['fps'])
+        self.assertEqual(report['source_fps'], 15)
+        self.assertEqual(report['write_fps'], 15)
+        for row, metric in zip(rows[1:], metrics[1:]):
+            self.assertAlmostEqual(float(row['processing_ms']), 50)
+            self.assertAlmostEqual(metric['fps'], 20)
+            self.assertAlmostEqual(float(row['timestamp_s']), int(row['frame_idx']) / 15)
+
+    def test_zero_processing_time_does_not_report_infinite_fps(self):
+        with patch.object(main, 'perf_counter', return_value=0), \
+                patch.object(main.overlay, 'draw_overlay', wraps=main.overlay.draw_overlay) as draw:
+            main.run(self.args(output='zero-timing'))
+        self.assertTrue(all(call.args[3]['fps'] is None for call in draw.call_args_list))
+
     def _run_with_keys(self, task, output, keys, roi_result, extra=()):
         args = self.args(task, output, extra)
         args.no_display = False

@@ -27,6 +27,9 @@ class FakeCapture:
     def release(self):
         self.released = True
 
+    def set(self, prop, value):
+        return True
+
 
 class StepClock:
     """Monotonic clock that advances by a fixed step on every call."""
@@ -94,12 +97,14 @@ class CaptureLoopTests(unittest.TestCase):
         self.assertEqual(writer.write.call_count, 3)
         self.assertAlmostEqual(elapsed, 0.2)
 
-    def test_stops_when_camera_runs_out(self):
+    def test_camera_read_failure_is_not_a_normal_stop(self):
         capture = FakeCapture(4)
         writer = Mock()
-        frames, _ = record.capture_loop(capture, writer, 10.0, preview=False,
-                                        clock=StepClock(0.01))
-        self.assertEqual(frames, 4)
+        with self.assertRaisesRegex(record.CaptureError, "frame 4") as raised:
+            record.capture_loop(capture, writer, 10.0, preview=False,
+                                clock=StepClock(0.01))
+        self.assertEqual(raised.exception.frames, 4)
+        self.assertEqual(writer.write.call_count, 4)
 
     def test_preview_draws_on_a_copy_only(self):
         capture = FakeCapture(2)
@@ -194,8 +199,9 @@ class RecordTests(unittest.TestCase):
             record.record(self.make_args())
 
     def test_rejects_nonpositive_seconds(self):
-        with self.assertRaises(SystemExit):
-            record.record(self.make_args(seconds=0))
+        for seconds in (0, -1, float('nan'), float('inf')):
+            with self.subTest(seconds=seconds), self.assertRaises(SystemExit):
+                record.record(self.make_args(seconds=seconds))
 
     def test_rejects_unsafe_raw_id(self):
         with self.assertRaises(ValueError):
@@ -203,8 +209,11 @@ class RecordTests(unittest.TestCase):
 
     def test_end_to_end_writes_video_and_manifest(self):
         capture = FakeCapture(6)
-        with patch.object(record.video_io, "open_camera", return_value=capture):
-            row = record.record(self.make_args())
+        with patch.object(record.video_io, "open_camera", return_value=capture), \
+                patch('time.monotonic', side_effect=StepClock(1.0)), \
+                patch.object(capture, 'set', wraps=capture.set) as setting:
+            row = record.record(self.make_args(seconds=6))
+        setting.assert_called_once_with(record.cv2.CAP_PROP_FPS, record.REQUESTED_FPS)
 
         target = record.target_path(self.root, "lilei", "LL_simple_01")
         self.assertTrue(target.exists(), "video should be written")
@@ -227,10 +236,48 @@ class RecordTests(unittest.TestCase):
     def test_no_frames_removes_partial_file(self):
         capture = FakeCapture(0)
         with patch.object(record.video_io, "open_camera", return_value=capture):
-            with self.assertRaises(SystemExit):
+            with self.assertRaisesRegex(record.CaptureError, 'frame 0'):
                 record.record(self.make_args())
         target = record.target_path(self.root, "lilei", "LL_simple_01")
         self.assertFalse(target.exists(), "empty recording must not be left behind")
+        self.assertTrue(capture.released)
+        self.assertFalse((self.root / 'data/lilei/manifest.csv').exists())
+
+    def test_disconnect_preserves_partial_without_appending_manifest(self):
+        capture = FakeCapture(2)
+        manifest = self.root / 'data/lilei/manifest.csv'
+        record.append_manifest(manifest, {'raw_id': 'existing'})
+        before = manifest.read_bytes()
+        with patch.object(record.video_io, 'open_camera', return_value=capture), \
+                patch('time.monotonic', side_effect=StepClock(0.1)):
+            with self.assertRaisesRegex(record.CaptureError, 'frame 2'):
+                record.record(self.make_args())
+        self.assertTrue(capture.released)
+        self.assertEqual(manifest.read_bytes(), before)
+        target = record.target_path(self.root, 'lilei', 'LL_simple_01')
+        self.assertEqual(record.video_io.verify_video(
+            target, 2, (record.WIDTH, record.HEIGHT), record.REQUESTED_FPS), 2)
+
+    def test_wrong_camera_dimensions_fail_before_writing(self):
+        capture = FakeCapture(1, (720, 1280, 3))
+        with patch.object(record.video_io, 'open_camera', return_value=capture):
+            with self.assertRaisesRegex(record.CaptureError, 'shape'):
+                record.record(self.make_args())
+        self.assertTrue(capture.released)
+        self.assertFalse(record.target_path(self.root, 'lilei', 'LL_simple_01').exists())
+        self.assertFalse((self.root / 'data/lilei/manifest.csv').exists())
+
+    def test_user_quit_still_records_a_valid_short_session(self):
+        capture = FakeCapture(2)
+        with patch.object(record.video_io, 'open_camera', return_value=capture), \
+                patch.object(record.cv2, 'imshow'), \
+                patch.object(record.cv2, 'waitKey', return_value=ord('q')), \
+                patch.object(record.cv2, 'getWindowProperty', return_value=1), \
+                patch.object(record.cv2, 'destroyAllWindows'):
+            row = record.record(self.make_args(no_preview=False))
+        self.assertEqual(row['frame_count'], 1)
+        self.assertTrue(capture.released)
+        self.assertTrue((self.root / 'data/lilei/manifest.csv').exists())
 
 
 class RateNoteTests(unittest.TestCase):

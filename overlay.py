@@ -123,7 +123,7 @@ def _metric_lines(state, metrics) -> list[str]:
     details = []
     fps = _finite(metrics.get("fps")) if isinstance(metrics, dict) else None
     if fps is not None and fps > 0:
-        details.append(f"FPS {fps:.1f}")
+        details.append(f"ALG FPS {fps:.1f}")
     processing = _finite(metrics.get("processing_ms")) if isinstance(metrics, dict) else None
     if processing is not None and processing >= 0:
         details.append(f"{processing:.1f} ms")
@@ -143,7 +143,7 @@ def draw_overlay(frame, bbox, state: str, metrics: dict = None):
     """Return a drawn copy of ``frame``; the input is never modified.
 
     ``bbox`` is ``(x, y, w, h)`` or None. ``metrics`` may carry ``task``,
-    ``fps``, ``processing_ms``, ``frame_idx`` and ``feature``; missing or
+    ``fps`` (algorithm processing rate), ``processing_ms``, ``frame_idx`` and ``feature``; missing or
     unusable entries are simply omitted.
     """
     if not isinstance(frame, np.ndarray):

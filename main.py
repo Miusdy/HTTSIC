@@ -161,7 +161,6 @@ def run(args):
                 observed = box if (ok is not False and valid) else None
                 motion = judge.update(observed, timestamp, size[0])
                 state = motion["state"]
-                processing_ms = None if index == 0 else (perf_counter() - started) * 1000
 
                 if reset_pending or previous_timestamp is None:
                     dt = 0.0
@@ -170,6 +169,8 @@ def run(args):
                     dt = timestamp - previous_timestamp
                 previous_timestamp = timestamp
                 control = widgets.update_control(args.task, state, dt, control, config)
+                processing_ms = None if index == 0 else (perf_counter() - started) * 1000
+                processing_fps = 1000 / processing_ms if processing_ms and processing_ms > 0 else None
 
                 row = dict(frame_idx=index, timestamp_s=timestamp,
                            tracker_ok=None if ok is None else int(ok), bbox_valid=int(valid),
@@ -181,7 +182,7 @@ def run(args):
                 # draw_overlay returns a copy, so the tracker keeps reading the
                 # undrawn frame on the next iteration.
                 canvas = overlay.draw_overlay(frame, observed, state, {
-                    "task": args.task, "fps": source.fps,
+                    "task": args.task, "fps": processing_fps,
                     "processing_ms": processing_ms, "frame_idx": index,
                     "feature": motion["feature"]})
                 widgets.draw_control(canvas, args.task, control)

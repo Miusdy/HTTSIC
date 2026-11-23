@@ -110,6 +110,10 @@ class StateRenderingTests(unittest.TestCase):
 
 
 class MetricsTests(unittest.TestCase):
+    def test_fps_is_explicitly_labelled_as_algorithm_rate(self):
+        lines = overlay._metric_lines('STILL', {'fps': 20, 'processing_ms': 50})
+        self.assertIn('ALG FPS 20.0', ' '.join(lines))
+
     def setUp(self):
         self.frame = make_frame()
 

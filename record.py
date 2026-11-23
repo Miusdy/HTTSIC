@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -39,6 +40,14 @@ BACKENDS = ("auto", "dshow", "msmf")
 FPS_TOLERANCE = 0.15
 #: Below this elapsed time the measured rate is too noisy to judge.
 MIN_ELAPSED_FOR_RATE_CHECK = 1.0
+
+
+class CaptureError(video_io.VideoIOError):
+    """A failed capture, with the number of frames already handed to the writer."""
+
+    def __init__(self, message, frames):
+        super().__init__(message)
+        self.frames = frames
 
 
 def parse_args(argv=None):
@@ -78,7 +87,9 @@ def capture_loop(capture, writer, seconds: float, *, preview: bool = True,
     while True:
         ok, frame = capture.read()
         if not ok or frame is None:
-            break
+            raise CaptureError(f"Camera read failed at frame {frames}", frames)
+        if frame.shape != (HEIGHT, WIDTH, 3):
+            raise CaptureError(f"Camera frame shape {frame.shape}; expected {(HEIGHT, WIDTH, 3)}", frames)
         writer.write(frame)
         frames += 1
 
@@ -130,8 +141,8 @@ def _rate_note(measured: float, elapsed: float, notes: str) -> str:
 def record(args) -> dict:
     """Run one recording session and return the manifest row that was appended."""
     root = Path(args.root)
-    if args.seconds <= 0:
-        raise SystemExit("--seconds must be positive")
+    if not math.isfinite(args.seconds) or args.seconds <= 0:
+        raise SystemExit("--seconds must be finite and positive")
     identifier(args.student)
     identifier(args.raw_id)
 
@@ -142,12 +153,20 @@ def record(args) -> dict:
 
     capture = video_io.open_camera(args.camera, args.backend)
     try:
+        capture.set(cv2.CAP_PROP_FPS, REQUESTED_FPS)
         writer = video_io.open_writer(target, CODEC, REQUESTED_FPS, (WIDTH, HEIGHT))
         try:
-            frames, elapsed = capture_loop(capture, writer, args.seconds,
-                                           preview=not args.no_preview)
-        finally:
-            writer.release()
+            try:
+                frames, elapsed = capture_loop(capture, writer, args.seconds,
+                                               preview=not args.no_preview)
+            finally:
+                writer.release()
+        except CaptureError as error:
+            if error.frames == 0:
+                target.unlink(missing_ok=True)
+            else:
+                error.add_note(f"Partial recording retained at {target}; not added to manifest")
+            raise
     finally:
         capture.release()
         if not args.no_preview:

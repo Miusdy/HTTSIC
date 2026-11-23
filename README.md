@@ -54,7 +54,7 @@ python scripts/check_environment.py
 python -m unittest discover -s tests -v
 ```
 
-第一条检查版本、分发包唯一性、KCF/CSRT 创建与单帧更新；第二条跑全部单元测试（约 180 项，30 秒）。
+第一条检查版本、分发包唯一性、KCF/CSRT 创建与单帧更新；第二条跑全部单元测试（当前 202 项，耗时依机器而异）。
 
 只看编辑器与编码链路：
 
@@ -101,8 +101,10 @@ python main.py --task csrt --student xuwenjie `
 |---|---|
 | `predictions.csv` | 逐帧状态、特征、坐标、耗时（12 列） |
 | `events.csv` | R 重选与退出事件，无事件时仅保留表头 |
-| `run.json` | 生效配置、版本、ROI、完成状态；当前 `output_profile` 为 `motion_diagnostic` |
-| `annotated.mp4` | 带诊断框与状态文字的录像 |
+| `run.json` | 生效配置、版本、ROI、完成状态；当前 `output_profile` 为 `interactive_control` |
+| `annotated.mp4` | 带跟踪框、状态文字与虚拟控件的录像 |
+
+画面的 `ALG FPS` 为当前帧 tracker＋motion＋control 的处理速率（1000 / processing_ms），不包含绘制、I/O 和播放等待，也不是输入视频帧率；首帧和零耗时帧不显示该值。评估汇总仍使用 1000 / mean(processing_ms)。
 
 ### 评估
 
@@ -167,8 +169,8 @@ tracking.py        跟踪器创建与 ROI 校验
 motion.py          特征、时间窗口、EMA、状态确认
 video_io.py        输入读取、时间戳、缩放、写出
 result_io.py       CSV / JSON / 事件写入与校验
-widgets.py         虚拟滑块与圆（未接入主循环）
-overlay.py         框、状态文字、性能叠加（未接入主循环）
+widgets.py         虚拟滑块与圆（已接入主循环）
+overlay.py         框、状态文字、性能叠加（已接入主循环）
 plots.py           混淆矩阵与特征曲线
 record.py          摄像头采集
 prepare_data.py    按人工计划清洗

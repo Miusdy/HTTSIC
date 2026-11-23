@@ -17,7 +17,7 @@
 | M1.3 | DONE | 李磊 | --no-display、合成生成逻辑、tests/test_pipeline.py、CSV/视频读回验证 | 两种真实 tracker 各处理 12 帧，CSV/解码帧数一致；mp4v/MP4 和 MJPG/AVI、空格路径通过；.local/m1-20261116/unittest.txt | 仅软件验证，不产生课程实验或个人真值 |
 | M2.1 | DONE | 李磊 | motion.py；main.load_config 完整字段校验；tests/test_motion.py | 19 项新增测试＋15 项 M1 回归，共 34 项通过；.local/m21-precommit-20261116-114547/unittest.txt | 动作现已接入诊断主循环；不代表手部效果或控件联调通过 |
 | M2.2 | DONE | 徐文杰 | widgets.py、overlay.py、tests/test_widgets.py、tests/test_overlay.py | 54 项单元测试；突变验证覆盖冻结、边界钳制、方向映射、状态配色与“输入画面不可修改” | 仅单元验证；接入主循环另提 PR |
-| M2.3 | DONE（协作完善） | 李磊 | R 基础逻辑（M2.3-CORE）＋控件接入：widgets/overlay 接入显示链路、control_value 逐帧写入、控制 dt 在首帧与 reset 后归零、--eval 改为仅视频生效 | 全量 196 项 unittest 通过；合成短片 KCF 滑块 0.5→1.0；带控件的成对重跑 11 列零差异 | 真实窗口 R 交互与实拍 CSRT 尺度响应待补 |
+| M2.3 | DONE | 李磊 | R 基础逻辑（M2.3-CORE）＋控件接入：widgets/overlay 接入显示链路、control_value 逐帧写入、控制 dt 在首帧与 reset 后归零、--eval 改为仅视频生效 | 全量 196 项 unittest 通过；合成短片 KCF 滑块 0.5→1.0；带控件的成对重跑 11 列零差异 | 真实窗口 R 交互与实拍 CSRT 尺度响应待补 |
 | M2.3-CORE | DONE | 李磊 | main.py 的 R 重选、取消保留 tracker、重预热、reset/reset_cancelled 事件；循环内 eval 禁 R | .local/m23-core-20261118-203208/unittest.txt；新增 5 项，全量 87 项通过 | DONE 限软件逻辑与 synthetic/mock 验证；CLI --eval 仍拒绝；原生 R 已补验，控件验收未完成 |
 | M2.4 | BLOCKED_EXTERNAL | 李磊/徐文杰 | motion 单元测试部分已通过 | 34 项自动测试日志；不含 widget 测试 | 待控件组件与两种任务真实短片，再完成联合回归 |
 | M3.1 | DONE | 李磊 | result_io.py；tests/test_result_io.py；复用 video_io 的 writer/解码检查 | 11 项新增测试＋34 项回归，共 45 项通过；.local/m31-20261117-102014/unittest.txt | 本轮已接入诊断主流程，不代表完整控件闭环完成 |
@@ -108,3 +108,13 @@ evaluate.py --audit 要求 --student 与 --frozen-config（保留的 improved JS
 M5.4 自动检查提交前复核（2026-11-17）：Codex 审查配置派生、成对审计、8 项新增测试及文档边界，未发现阻塞本次提交的问题；重新执行全量 82 项 unittest、pip check、默认环境 API 检查及 main.py/evaluate.py --help，全部通过。证据另存 .local/m54-precommit-20261117-162314/，保留旧报告。未修改依赖或环境，未新增实拍、学生本人或第二台 Windows 验收。
 
 M2.3-CORE 提交前复核（2026-11-18）：Codex 复核重选/取消逻辑、5 项新增测试和文档边界，未发现阻塞本次提交的问题；重新执行全量 87 项 unittest、pip check、默认环境 API 与 main.py --help，全部通过。证据另存 .local/m23-precommit-20261118-203342/，旧报告保留。没有新增原生 R、实拍、控件或第二台 Windows 验收。
+
+## PR #3 审查修复（2026-11-23）
+
+开发人员：李磊（lilei）。PR3-REVIEW-FIX 状态 DONE，基于 PR #3 的 e6c8d70；仅表示本轮软件修复和自动验证完成。原 #2/#3 的组件与接入提交保留作者，overlay/record/README/采集指南的修复是用户明确授权的协作完善，不改变徐文杰主责。
+
+修复 main 的 processing_ms 计时终点，使 tracker、motion、control 全部纳入；overlay 显示当前帧 ALG FPS，首帧和零耗时不显示速率，源时间戳与写出帧率保持不变。record 对断流报错并释放资源，非空部分录像保留、零帧文件清理，不追加成功 manifest；正常到时及主动停止仍保存。另校验有限正时长、实际帧尺寸，并显式请求 30 FPS，实际采集率仍单独测量。
+
+验证：202 项 unittest 全部通过（新增 6 项，另修订断流和正常完成的既有断言）；pip check、默认双 tracker API、编码/绘图、main.py/record.py --help 和 git diff --check 通过。证据为本修复工作树 .local/pr3-fix-tests.txt、pr3-fix-environment.json 及同前缀日志。全部新素材为 synthetic/mock，未新增摄像头、原生 GUI、实拍手部、学生本人或第二台 Windows 验收。
+
+前文诊断版段落保留历史阶段事实；本分支继承 #3 后已提供 interactive_control 与视频 --eval，不再适用 control_value 留空、组件缺失的旧描述。完整实拍与课程交付仍待单独验收。
