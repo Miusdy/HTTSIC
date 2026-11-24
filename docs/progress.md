@@ -21,15 +21,15 @@
 | M2.3-CORE | DONE | 李磊 | main.py 的 R 重选、取消保留 tracker、重预热、reset/reset_cancelled 事件；循环内 eval 禁 R | .local/m23-core-20261118-203208/unittest.txt；新增 5 项，全量 87 项通过 | DONE 限软件逻辑与 synthetic/mock 验证；CLI --eval 仍拒绝；原生 R 已补验，控件验收未完成 |
 | M2.4 | BLOCKED_EXTERNAL | 李磊/徐文杰 | motion 单元测试部分已通过 | 34 项自动测试日志；不含 widget 测试 | 待控件组件与两种任务真实短片，再完成联合回归 |
 | M3.1 | DONE | 李磊 | result_io.py；tests/test_result_io.py；复用 video_io 的 writer/解码检查 | 11 项新增测试＋34 项回归，共 45 项通过；.local/m31-20261117-102014/unittest.txt | 本轮已接入诊断主流程，不代表完整控件闭环完成 |
-| M3.2 | BLOCKED_EXTERNAL | 李磊 | 诊断主流程已实现，见 M3.2-CORE | 49 项测试通过；.local/m32-20261117-103006/unittest.txt | 完整 control_value/overlay 及 R 控件联调仍缺 M2.3；不以留空控件值的诊断运行冒充完整正式结果 |
+| M3.2 | DONE（协作完善） | 李磊 | 诊断主流程（见 M3.2-CORE）＋ M2.3 接入后的 control_value 逐帧写入、overlay 与 R 事件齐备 | 合并后 202 项 unittest 通过；run.json 为 interactive_control，control_available 与 evaluation_eligible 均为 true | 实拍素材下的状态与端口径未验证 |
 | M3.2-CORE | DONE | 李磊 | main.py 接入 MotionJudge/ResultWriter，真实状态、ROI/配置/版本、退出事件、异常阶段 | 两任务真实 tracker 闭环；注入框配合真实 judge 的动作/重预热；退出/故障检查 | 控件值明确留空，evaluation_eligible=false；仅完成不依赖 X 的部分 |
-| M3.3 | BLOCKED_EXTERNAL | 李磊 | 诊断成对重跑已完成，见 M3.3-CORE | 51 项 unittest 通过；docs/acceptance.md | 完整 control_value/overlay 及 R 控件结果重跑待 M2.3；实拍效果另归 M1.2 |
+| M3.3 | DONE（协作完善） | 李磊 | 成对重跑（见 M3.3-CORE）＋ 带 control_value 的 11 列逐行比对 | 两次 40 帧运行零差异、内容哈希一致；非空目录拒绝覆盖 | 仅 synthetic 素材；实拍效果另归 M1.2 |
 | M3.3-CORE | DONE | 李磊 | tests/test_pipeline.py：两种真实 tracker 独立进程成对重跑、复用已保存 ROI/配置、完整结果防覆盖 | .local/m33-20261117-103641/unittest.txt；每次 18 行预测/18 帧解码，坐标/索引/时间戳一致，原文件哈希不变 | 仅 synthetic motion_diagnostic 软件验收，不是个人实验 |
 | M4.1 | DONE | 徐文杰 | record.py、docs/collection-guide.md、docs/report-template.md、data/README.md | 22 项单元测试（合成帧与模拟 capture，不打开摄像头）；manifest 字段复用 prepare_data 同一定义 | 本机摄像头硬件不可用，真实采集与帧率稳定性未验证 |
 | M4.2 | DONE | 李磊 | prepare_data.py、tests/test_prepare_data.py：计划校验、裁剪/复制/排除、实际日志、原片只读 | 9 项新增测试，全量 60 项通过；.local/m42-20261117-160015/ | 仅 synthetic 软件验证；真实个人素材待提供 |
 | M4.3 | BLOCKED_EXTERNAL | 各自 | — | 用户明确暂无视频样本 | 待个人采集、清洗、划分及人工标注，不替徐文杰生成个人成果 |
 | M5.1 | DONE | 李磊 | evaluate.py、tests/test_evaluate.py；main.py 的 variant/生效配置记录 | 新增 14 项，全量 74 项测试通过；.local/m51-20261117-160540/unittest.txt | 仅软件及 synthetic fixture 验证；现有诊断结果仍不可正式评估 |
-| M5.2 | TODO | 徐文杰 | — | — | plots 待本人实现；本轮只输出数值 JSON |
+| M5.2 | DONE | 徐文杰 | plots.py、tests/test_plots.py：混淆矩阵与特征曲线，不归一化、不重算分母 | 24 项单元测试；突变验证覆盖归一化、缺失值填 0、阈值排序；全量 202 项通过 | 未与 evaluate.py 端到端联调 |
 | M5.3 | BLOCKED_EXTERNAL | 各自 | — | 无个人素材/人工标注，控件组件未到位 | 李磊仅负责本人调参/正式实验，不生成徐文杰个人成果 |
 | M5.4 | BLOCKED_EXTERNAL | 李磊 | 自动检查见 M5.4-AUTO | 尚无个人正式成对实验 | 待个人素材、人工标注、X 组件及调参历史人工核验 |
 | M5.4-AUTO | DONE | 李磊 | evaluate.py --audit；main.variant_config 共用完整配置校验和成对派生 | 新增 8 项，全量 82 项 unittest 通过；.local/m54-20261117-161711/ | 仅 synthetic 软件验证；自动检查不能证明未查看测试结果调参 |
