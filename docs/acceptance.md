@@ -352,3 +352,27 @@ R 键沿用 M2.3-CORE 的实现，本次仅追加 `reset_pending`，使重选后
 计时回归注入 50ms 控件耗时与 200ms 绘制耗时：CSV 记录 50ms、显示 ALG FPS=20，源 FPS=15、写出 FPS=15、timestamp=frame_idx/15；首帧计时留空。断流回归使用两帧 synthetic 后返回失败，验证错误、资源释放、原 manifest 字节不变及两帧部分视频可重新解码。零帧/尺寸失败不留下空录像。正常 Q 退出仍记录实际一帧。
 
 默认 API、pip check、mp4v/MP4、MJPG/AVI、绘图与 CLI 帮助通过；证据在修复工作树 .local/pr3-fix-*。以上不代表摄像头/原生 GUI/真实手部或学生本人已验收。
+
+## P0 完整控件、绘图与实拍短片验收（2026-11-24）
+
+开发人员：李磊（lilei）。基线 0de146b 加本轮未提交 evaluate/tests/文档改动；准确提交标识以随后 Git 历史为准。用户配合真实手部录制，Codex 完成选框、原生窗口操作、测试与输出核查；不代表李磊本人独立操作全部验收。未启动多代理。
+
+| 检查 | 实际证据与结论 |
+|---|---|
+| 全量回归 | 205 项 unittest 通过；.local/p0-20261124/unittest-precommit.txt |
+| 单次评估图表 | 两任务 synthetic fixture 输出 summary、3×5 confusion 和 feature_curve；原计数/源时间/缺失特征/任务阈值一致，PNG 解码与可视检查通过；失败/已存在文件不留下新 summary |
+| KCF 原生窗口 | 首次拖框确认、R 取消、R 新框确认、Q 实际操作；339 行/339 解码帧；reset_cancelled→reset→quit |
+| CSRT 原生窗口 | 同上，圆形控件实际可见；303 行/303 解码帧；reset_cancelled→reset→quit |
+| 首次取消 | Esc 返回空 ROI；0 帧、interrupted/roi_cancelled |
+| 两任务 --eval | 实际按 R 未进入重选；各 240 行/240 解码帧，自然 EOF completed，events 仅表头 |
+| 控件冻结与历史 | GUI 保存结果中 reset 后首帧 UNKNOWN 且值不变；所有 STILL/UNKNOWN 帧冻结；连续索引与 frame_idx/fps 一致。LOST 由自动测试覆盖，本轮未宣称原生窗口触发 LOST |
+| HIK 录制 | dshow 索引 1；横移 597 帧/20.004 秒/29.844 FPS；远近 600 帧/20.026 秒/29.961 FPS；两片实际可解码，原片哈希未变 |
+| 准备阶段清洗 | 两片均从 2.0 秒开始，保留至 EOF；537/540 帧。计划与实际日志独立，理由是初始手未完整入镜，与算法结果无关 |
+| 横移复验 | 首次 ROI (425,175,180,275) 在脸部背景漂移；保留原结果。掌部 ROI (440,300,100,120) 同片复验，537 帧完整；抽查 90/240/390/530 帧框位于掌部，LEFT/RIGHT/STILL 均出现，滑块范围 [0,1] |
+| 远近复验 | 首次 ROI (195,125,290,350) 含较多背景；保留原结果。掌部 ROI (215,280,145,170) 复验，540 帧完整；同组抽查可见掌部跟随及尺度变化，框面积范围 9936～63609 像素平方，圆半径 [20,90] |
+
+真实运行输出位置：results/lilei/p0-lateral-20261124、p0-depth-20261124 为初次大框；p0-lateral-palm-20261124、p0-depth-palm-20261124 为掌部复验。原片位于 data/lilei/raw/LL_validation_*_20261124_01.avi；清洗计划 cleaning_plan_validation_20261124.csv 与 cleaning_log.csv 保留。以上目录不提交远端。原命令将背景记为 simple，画面核对后 manifest 更正为 clutter 并追加原因，保留两次选框运行。
+
+边界：两段只用于工程验证，存在准备动作、部分手指接近/超出画面及背景干扰，不能直接作为完整正式课程数据。统计的状态次数、控件/框面积范围只是程序观测，不是准确率或真实距离。没有人工逐帧标签、IoU 真值或正式 summary；CSRT 运行 student=lilei，仅是共享框架测试。保留失败案例，不用 tracker_ok=true 代替正确定位。M1.2/M2.4 基础短片验证完成；长时/挑战场景效果、第二台 Windows 和完整个人实验仍待完成。
+
+证据：.local/p0-20261124/gui-checks.json、real-observations.json、real-palm-checks.json、raw-sha256.json、record-*.txt、environment.json 与抽查图像。自动校验为全部帧完整性/冻结/边界，视觉判断仅覆盖所述抽查帧。

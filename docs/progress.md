@@ -1,6 +1,6 @@
 # 开发进度
 
-更新：2026-11-24（Asia/Shanghai）。开发人员：李磊（lilei）。本轮复核 PR #5 的进度同步：组件与控件接入已合并，M3.2/M3.3 软件闭环和 M5.2 独立绘图组件已有验证；修正状态枚举并保留协作归属。evaluate 与 plots 接入、完整控件原生 GUI、真实手部、第二台 Windows 和本人课程成果仍待完成，M6.4 整体 BLOCKED_EXTERNAL。下文带日期的阶段记录保留历史事实。
+更新：2026-11-24（Asia/Shanghai）。开发人员：李磊（lilei）。P0 四项已完成：主工作区同步 main 并保留 HIK 记录、单次评估接入图表、本机完整控件原生窗口验收、两段本人实拍工程验证。真实素材先后使用大框与掌部框，保留大框漂移失败结果；本轮不产生正式准确率或徐文杰个人成果。第二台 Windows、完整个人采集/标注/正式实验和最终课程交付仍待完成。下文历史阶段记录保留原事实。
 
 下表保留全项目进度便于交接，不表示本工作线负责全部任务。当前执行范围为 `[L]`、`[P:李磊]` 和联合任务中的李磊部分；徐文杰组件作为协作依赖跟踪。
 
@@ -13,31 +13,31 @@
 | M0.3 | DONE | 李磊 | 本机 Windows 验证、精确 requirements.txt、环境记录 | .local/environment-final.json 的 GUI/ROI 原生证据；本轮 .local/environment-m0-recheck.json 的双 tracker、摄像头、编码/绘图；pip check 通过 | DONE 仅指该任务的本机验证与锁定；学生本人阅读/人工验收尚未记录 |
 | M0-PAIR | BLOCKED_EXTERNAL | 徐文杰提供本人信息；李磊汇总 | 李磊本机为 Miniconda base / CPython 3.14.10 x64；徐文杰解释器信息尚缺 | docs/environment.md；2026-11-16 用户说明徐文杰摄像头不可用、暂未调整 | 待本人解释器信息及设备恢复；第二台完整复验归 M6.2，不将本机证据代替第二台 |
 | M1.1 | DONE | 李磊 | main.py、tracking.py、video_io.py：CLI、输入/缩放/时间戳、两种 tracker、ROI、框显示、Q/关闭退出、释放资源 | 15 项 unittest；原生 Windows ROI 确认/取消、KCF/CSRT 框显示与 Q 退出；docs/acceptance.md | 本轮摄像头业务路径为模拟测试，真实手部效果归 M1.2；M1 最小框绘制不接管 X 的 overlay |
-| M1.2 | BLOCKED_EXTERNAL | 李磊 | 原始框现记录于 predictions.csv，面积可由 w*h 复算；旧 raw_boxes.csv 不改动 | 用户于 2026-11-16 明确暂时没有短片 | 待真实横移、远近短片；未验证手部跟随效果或 CSRT 真实尺度曲线，synthetic 不能替代 |
+| M1.2 | DONE | 李磊 | 两段 HIK 实拍工程短片；KCF 横移与 CSRT 掌部框面积变化已观察 | 本轮 acceptance.md；537/540 行与解码帧一致；保留大框失败结果及掌部 ROI 复验 | 仅两段工程验证及抽帧检查；无人工真值/准确率，不能推及正式数据集 |
 | M1.3 | DONE | 李磊 | --no-display、合成生成逻辑、tests/test_pipeline.py、CSV/视频读回验证 | 两种真实 tracker 各处理 12 帧，CSV/解码帧数一致；mp4v/MP4 和 MJPG/AVI、空格路径通过；.local/m1-20261116/unittest.txt | 仅软件验证，不产生课程实验或个人真值 |
 | M2.1 | DONE | 李磊 | motion.py；main.load_config 完整字段校验；tests/test_motion.py | 19 项新增测试＋15 项 M1 回归，共 34 项通过；.local/m21-precommit-20261116-114547/unittest.txt | 动作现已接入诊断主循环；不代表手部效果或控件联调通过 |
 | M2.2 | DONE | 徐文杰 | widgets.py、overlay.py、tests/test_widgets.py、tests/test_overlay.py | 55 项单元测试（widgets 31 ＋ overlay 24）；突变验证覆盖冻结、边界钳制、方向映射、状态配色与“输入画面不可修改” | 仅单元验证；接入主循环另提 PR |
-| M2.3 | DONE | 李磊 | R 基础逻辑（M2.3-CORE）＋控件接入：widgets/overlay 接入显示链路、control_value 逐帧写入、控制 dt 在首帧与 reset 后归零、--eval 改为仅视频生效 | 全量 202 项 unittest 通过；合成短片 KCF 滑块 0.5→1.0；带控件的成对重跑 11 列零差异 | 真实窗口 R 交互与实拍 CSRT 尺度响应待补 |
+| M2.3 | DONE | 李磊 | R 基础逻辑（M2.3-CORE）＋控件接入：widgets/overlay 接入显示链路、control_value 逐帧写入、控制 dt 在首帧与 reset 后归零、--eval 改为仅视频生效 | 全量 202 项 unittest 通过；合成短片 KCF 滑块 0.5→1.0；带控件的成对重跑 11 列零差异 | 本轮已补完整控件原生 R 与实拍基础回归；正式实验仍待完成 |
 | M2.3-CORE | DONE | 李磊 | main.py 的 R 重选、取消保留 tracker、重预热、reset/reset_cancelled 事件；循环内 eval 禁 R | .local/m23-core-20261118-203208/unittest.txt；新增 5 项，全量 87 项通过 | DONE 限软件逻辑与 synthetic/mock 验证；CLI --eval 仍拒绝；原生 R 已补验，控件验收未完成 |
-| M2.4 | BLOCKED_EXTERNAL | 李磊/徐文杰 | motion 单元测试部分已通过 | 控件组件与 widget／overlay 测试已就绪（见 M2.2／M2.3），全量 202 项通过 | 待两种任务真实短片，再完成联合回归 |
+| M2.4 | DONE | 李磊/徐文杰 | motion/widget/overlay 回归及两种任务真实短片基础联调 | 205 项 unittest；两段实拍掌部 ROI 跟随及控件响应；见本轮验收记录 | 仅基础回归；遮挡、快速运动、长时稳定性和正式指标待个人实验 |
 | M3.1 | DONE | 李磊 | result_io.py；tests/test_result_io.py；复用 video_io 的 writer/解码检查 | 11 项新增测试＋34 项回归，共 45 项通过；.local/m31-20261117-102014/unittest.txt | 本轮已接入诊断主流程，不代表完整控件闭环完成 |
-| M3.2 | DONE | 李磊 | 协作完善：诊断主流程（见 M3.2-CORE）＋ M2.3 接入后的 control_value 逐帧写入、overlay 与 R 事件齐备 | 合并后 202 项 unittest 通过；run.json 为 interactive_control，control_available 与 evaluation_eligible 均为 true | 实拍素材下的状态与端到端结果未验证 |
+| M3.2 | DONE | 李磊 | 协作完善：诊断主流程（见 M3.2-CORE）＋ M2.3 接入后的 control_value 逐帧写入、overlay 与 R 事件齐备 | 合并后 202 项 unittest 通过；run.json 为 interactive_control，control_available 与 evaluation_eligible 均为 true | 本轮实拍工程输出已检查；无正式准确率结论 |
 | M3.2-CORE | DONE | 李磊 | main.py 接入 MotionJudge/ResultWriter，真实状态、ROI/配置/版本、退出事件、异常阶段 | 两任务真实 tracker 闭环；注入框配合真实 judge 的动作/重预热；退出/故障检查 | 控件值明确留空，evaluation_eligible=false；仅完成不依赖 X 的部分 |
 | M3.3 | DONE | 李磊 | 协作完善：成对重跑（见 M3.3-CORE）＋ 带 control_value 的 11 列逐行比对 | 两次 40 帧运行零差异、内容哈希一致；非空目录拒绝覆盖 | 仅 synthetic 素材；实拍效果另归 M1.2 |
 | M3.3-CORE | DONE | 李磊 | tests/test_pipeline.py：两种真实 tracker 独立进程成对重跑、复用已保存 ROI/配置、完整结果防覆盖 | .local/m33-20261117-103641/unittest.txt；每次 18 行预测/18 帧解码，坐标/索引/时间戳一致，原文件哈希不变 | 仅 synthetic motion_diagnostic 软件验收，不是个人实验 |
 | M4.1 | DONE | 徐文杰 | record.py、docs/collection-guide.md、docs/report-template.md、data/README.md | 25 项单元测试（合成帧与模拟 capture，不打开摄像头）；manifest 字段复用 prepare_data 同一定义 | 本机摄像头硬件不可用，真实采集与帧率稳定性未验证 |
 | M4.2 | DONE | 李磊 | prepare_data.py、tests/test_prepare_data.py：计划校验、裁剪/复制/排除、实际日志、原片只读 | 9 项新增测试，全量 60 项通过；.local/m42-20261117-160015/ | 仅 synthetic 软件验证；真实个人素材待提供 |
-| M4.3 | BLOCKED_EXTERNAL | 各自 | — | 用户明确暂无视频样本 | 待个人采集、清洗、划分及人工标注，不替徐文杰生成个人成果 |
+| M4.3 | BLOCKED_EXTERNAL | 各自 | 本人两段实拍工程验证素材、独立清洗计划和日志 | data/lilei（忽略目录）；不算完整 12 段课程集 | 待两人各自完整采集、划分、人工标注和抽查框 |
 | M5.1 | DONE | 李磊 | evaluate.py、tests/test_evaluate.py；main.py 的 variant/生效配置记录 | 新增 14 项，全量 74 项测试通过；.local/m51-20261117-160540/unittest.txt | 仅软件及 synthetic fixture 验证；现有诊断结果仍不可正式评估 |
-| M5.2 | DONE | 徐文杰 | plots.py、tests/test_plots.py：混淆矩阵与特征曲线，不归一化、不重算分母 | 24 项单元测试；突变验证覆盖归一化、缺失值填 0、阈值排序；全量 202 项通过 | 未与 evaluate.py 端到端联调 |
+| M5.2 | DONE | 徐文杰 | plots.py、tests/test_plots.py：混淆矩阵与特征曲线，不归一化、不重算分母 | 24 项单元测试；突变验证覆盖归一化、缺失值填 0、阈值排序；全量 202 项通过 | 李磊本轮在 evaluate.py 完成调用接入；独立绘图模块归属不变 |
 | M5.3 | BLOCKED_EXTERNAL | 各自 | — | 无个人素材/人工标注 | 李磊仅负责本人调参/正式实验，不生成徐文杰个人成果 |
 | M5.4 | BLOCKED_EXTERNAL | 李磊 | 自动检查见 M5.4-AUTO | 尚无个人正式成对实验 | 待个人素材、人工标注及调参历史人工核验 |
 | M5.4-AUTO | DONE | 李磊 | evaluate.py --audit；main.variant_config 共用完整配置校验和成对派生 | 新增 8 项，全量 82 项 unittest 通过；.local/m54-20261117-161711/ | 仅 synthetic 软件验证；自动检查不能证明未查看测试结果调参 |
 | M6.1 | DONE | 徐文杰 | README.md、docs/collection-guide.md、docs/report-template.md | 逐条执行 README 命令：pip check、环境自检、全量 unittest 均通过 | 文档命令未在真实素材下复验 |
-| M6.2 | BLOCKED_EXTERNAL | 李磊 | 实机验收表、本机诊断复验、第二台复验步骤 | docs/acceptance.md 的 M6.2 当前验收表；docs/environment.md | 第二台 Windows 证据与真实短片仍缺 |
-| M6.2-LOCAL | DONE | 李磊 | 当前诊断功能本机复验；两种 tracker 原生 R/Q、首次 ROI 确认/取消、结果核验 | .local/m62-20261118/；87 项测试，KCF 455 帧、CSRT 443 帧读回一致 | 仅本机诊断范围；不是完整产品、手部效果或第二台验收 |
+| M6.2 | BLOCKED_EXTERNAL | 李磊 | 实机验收表、本机诊断复验、第二台复验步骤 | docs/acceptance.md 的 M6.2 当前验收表；docs/environment.md | 第二台 Windows 证据仍缺；本机完整控件与两段实拍基础验收已补 |
+| M6.2-LOCAL | DONE | 李磊 | 当前完整控件版本本机复验；两种 task 原生 R/Q、首次 ROI、eval 禁 R/EOF 与实拍短片 | 本轮 .local/p0-20261124/；205 项测试，GUI 339/303 帧及 eval 各 240 帧读回一致 | 本机/本轮素材范围；第二台 Windows、完整课程数据与指标仍未验收 |
 | M6.3 | BLOCKED_EXTERNAL | 各自 | — | — | 本人真实素材、实验、报告和演示待完成 |
-| M6.4 | BLOCKED_EXTERNAL | 李磊 | 当前交付索引及完成条件审核已完成 | docs/delivery_index.md | evaluate 与 plots 接入、完整控件原生 GUI、实拍、第二台验收及本人课程提交包尚缺，最终交付未通过 |
+| M6.4 | BLOCKED_EXTERNAL | 李磊 | 当前交付索引及完成条件审核已完成 | docs/delivery_index.md | 第二台验收、完整个人课程包、模板/指南交接与交付索引更新仍待完成 |
 | M6.4-INDEX | DONE | 李磊 | docs/delivery_index.md；deliverables/lilei/submission_index.md；版本/贡献与逐项核对 | .local/m64-20261118/inventory.json：文件、链接、版本和忽略规则检查 | DONE 限当前交付整理；个人索引不入 Git，不是完整课程包 |
 
 M0 尚不整体标为 DONE，但李磊负责的 M0 开发与本机环境工作已完成。M0 当轮未创建业务测试；M1 新增 15 项测试，M2.1 含提交复核共新增 19 项。未创建课程数据、人工标注或实验指标，未修改 roadmap、原开发文档或徐文杰主责组件。M0 提交为 eb4c40f，M1 提交为 e097e69。用户随后授权验证 M2.1 并提交本地 Git，本次提交信息以 Git 历史为准，未推送远端。
@@ -124,3 +124,19 @@ M2.3-CORE 提交前复核（2026-11-18）：Codex 复核重选/取消逻辑、5 
 开发人员：李磊（lilei）。PR5-REVIEW-FIX 状态 DONE。复核 PR #5 的 M3.2/M3.3/M5.2 进度同步，修复两个不合法的 DONE（协作完善）状态，将协作说明移入产物栏；更新过期顶部摘要，并明确 M6.4 仍待 evaluate/plots 接入及完整控件原生 GUI 等验收。保留历史测试记录与徐文杰原贡献，不改业务代码。
 
 Codex 在本机现有环境执行全量 unittest：202 项通过，包含两种真实 tracker 的成对重跑、元数据与输出完整性验证；逐文件确认 widgets/overlay/plots/record/control_integration 为 31/24/24/25/11 项；31 行里程碑的六列结构与四种状态精确校验通过，git diff --check 通过。证据：修复工作树 .local/pr5-review-tests-20261124.txt。仅 synthetic/mock 软件验证，未新增实拍、原生 GUI、第二台 Windows、正式实验或学生本人验收。
+
+## HIK 摄像头基础检测（2026-11-23）
+
+开发人员：李磊（lilei）。摄像头基础读帧检查 DONE：Windows 识别 HIK 2K Camera 为 OK；DirectShow 枚举索引 1，已有环境脚本使用 dshow 成功读取 5 帧 640×480 彩色图像。证据 `.local/hik-camera-20261123-1045/`，详情见 environment.md。设备报告 FPS=0.0，未测持续帧率或 2K 输出。仅基础设备检测，不改变 M1.2、个人数据或完整产品验收的 BLOCKED_EXTERNAL 状态；未修改业务代码。
+
+## P0 完成与验收（2026-11-24）
+
+开发人员：李磊（lilei）。P0-SYNC、P0-EVAL-PLOTS、P0-GUI、P0-REAL-SHORT 均为 DONE，仅指本轮约定的四项工作，不表示课程整体验收完成。
+
+- 同步：主工作区从 644bdc7 快进至 0de146b；三份 HIK 记录与远端新增内容合并保留，stash 和 .local/p0-hik-before-sync.patch 保留备份，没有改写历史。
+- 评估：evaluate.py 单次 --run 在完整校验后调用既有 plots，生成 summary.json、confusion.png、feature_curve.png；3×5 原计数、源时间、缺失特征断线和当前任务阈值直接传递。先在临时目录生成全部文件，再独占创建目标，summary 最后发布；异常清理本次新建文件，不覆盖已有图表。aggregate/audit 及内部数值接口保持原用途。
+- 回归：205 项 unittest 通过，新增 3 项覆盖两任务计数/特征/阈值与 PNG 解码、绘图失败清理重试、已有图表保护；旧 CLI 测试更新为要求图表。依赖/API、编码/绘图、CLI help 与差异检查通过，未改依赖或 X 主责实现。
+- 原生 GUI：两任务实际操作 ROI 确认、R 取消/确认、Q；KCF 339 帧、CSRT 303 帧；两个 --eval 运行按 R 后继续至自然 EOF，各 240 帧且零事件。首次取消为 0 帧 interrupted/roi_cancelled。CSV 与逐帧解码一致，重选后 UNKNOWN、控件值保持及 STILL/UNKNOWN 冻结检查通过。LOST 路径沿用自动回归，不冒称本轮 GUI 触发 LOST。
+- 实拍：用户配合 HIK dshow 索引 1 录制横移与远近，各约 20 秒、597/600 帧；原片 SHA-256 前后一致。按画面准备阶段裁去前 2 秒，保留所有后续片段，输出 537/540 帧。初次大框出现背景/脸部漂移，保留结果；掌部 ROI 在同素材复验，抽查帧 90/240/390/530 观察跟随、尺度变化和控件响应。配置默认值未调参，没有生成真值或准确率。
+
+证据集中于 .local/p0-20261124/，个人原片/清洗/运行在被忽略的 data/lilei 与 results/lilei。用户只参与本轮出镜动作；Codex 执行选框、UI、文件核对和验收，不记为学生独立完成全部验收。CSRT 为李磊共享框架检查，不计徐文杰个人实验。原命令 condition=simple，经画面核对房间背景后在 manifest 更正为 clutter，并追加更正原因；两次选框结果均保留，不能据效果删样本。

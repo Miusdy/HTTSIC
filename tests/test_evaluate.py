@@ -8,8 +8,11 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
+import cv2
 import numpy as np
+import plots
 
 import evaluate
 import main
@@ -85,6 +88,51 @@ class EvaluateTests(unittest.TestCase):
         label_path = self.root / f'{name}_labels.csv'
         write_csv(label_path, evaluate.LABEL_FIELDS, labels)
         return run_dir, label_path
+
+    def test_cli_plots_match_validated_counts_features_and_task_thresholds(self):
+        self.rows.extend([row(5, 'LEFT'), row(6, 'RIGHT'), row(7, 'LOST')])
+        self.labels.extend(labels_for(['LEFT'] * 3)[i] | {'start_frame': i + 5,
+                           'end_frame': i + 6} for i in range(3))
+        for task in ('kcf', 'csrt'):
+            with self.subTest(task=task):
+                directory, labels = self.fixture(task, task)
+                expected = evaluate.evaluate_run(directory, labels)
+                self.assertEqual(expected['confusion']['matrix'][0], [1, 1, 0, 0, 1])
+                with patch('plots.save_confusion', wraps=plots.save_confusion) as confusion, \
+                        patch('plots.save_feature_curve', wraps=plots.save_feature_curve) as curve:
+                    self.assertEqual(evaluate.main(['--run', str(directory), '--labels', str(labels)]), 0)
+                self.assertEqual(evaluate.read_json(directory / 'summary.json'), expected)
+                self.assertEqual(confusion.call_args.args[:3], (
+                    expected['confusion']['matrix'], expected['confusion']['true_labels'],
+                    expected['confusion']['pred_labels']))
+                self.assertEqual(curve.call_args.args[0], [r['timestamp_s'] for r in self.rows])
+                self.assertEqual(curve.call_args.args[1], [r['feature'] for r in self.rows])
+                key = 'dx_threshold' if task == 'kcf' else 'area_ratio_threshold'
+                self.assertEqual(curve.call_args.args[2], expected['config'][key])
+                self.assertEqual(curve.call_args.kwargs['task'], task)
+                for name in ('confusion.png', 'feature_curve.png'):
+                    image = cv2.imread(str(directory / name))
+                    self.assertIsNotNone(image)
+                    self.assertGreater(image.shape[0], 100)
+
+    def test_plot_failure_leaves_no_partial_evaluation_and_can_retry(self):
+        directory, labels = self.fixture()
+        before = {p.name: p.read_bytes() for p in directory.iterdir()}
+        with patch('plots.save_feature_curve', side_effect=OSError('plot write failed')), \
+                redirect_stderr(io.StringIO()):
+            self.assertEqual(evaluate.main(['--run', str(directory), '--labels', str(labels)]), 1)
+        self.assertEqual({p.name: p.read_bytes() for p in directory.iterdir()}, before)
+        self.assertEqual(evaluate.main(['--run', str(directory), '--labels', str(labels)]), 0)
+
+    def test_existing_plot_is_preserved_without_creating_summary(self):
+        for name in ('confusion.png', 'feature_curve.png'):
+            with self.subTest(name=name):
+                directory, labels = self.fixture(name)
+                (directory / name).write_bytes(b'existing plot')
+                before = {p.name: p.read_bytes() for p in directory.iterdir()}
+                with redirect_stderr(io.StringIO()):
+                    self.assertEqual(evaluate.main(['--run', str(directory), '--labels', str(labels)]), 1)
+                self.assertEqual({p.name: p.read_bytes() for p in directory.iterdir()}, before)
 
     def test_hand_calculated_denominators_failure_columns_and_fps(self):
         result = self.calculate()
@@ -269,7 +317,8 @@ class EvaluateTests(unittest.TestCase):
         self.assertEqual((directory / 'summary.json').read_bytes(), snapshot)
         self.assertEqual(evaluate.main(['--aggregate', str(self.root)]), 0)
         self.assertTrue((self.root / 'aggregate.json').is_file())
-        self.assertFalse((directory / 'confusion.png').exists())
+        self.assertTrue((directory / 'confusion.png').is_file())
+        self.assertTrue((directory / 'feature_curve.png').is_file())
 
     def test_variant_changes_only_two_parameters_and_diagnostics_remain_ineligible(self):
         for task in ('kcf', 'csrt'):
