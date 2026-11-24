@@ -1,6 +1,6 @@
 # 开发进度
 
-更新：2026-11-18（Asia/Shanghai）。开发人员：李磊（lilei）。本轮完成 M6.4-INDEX：版本标识、仓库/本人交付索引、贡献汇总与 roadmap 第 8 节逐项核对；基线 bc87767。完整交付仍缺 X 组件、第二台 Windows 与本人课程成果，M6.4 整体 BLOCKED_EXTERNAL；用户随后授权复核、提交并推送，实际提交以 Git 历史为准。
+更新：2026-11-24（Asia/Shanghai）。开发人员：李磊（lilei）。本轮复核 PR #5 的进度同步：组件与控件接入已合并，M3.2/M3.3 软件闭环和 M5.2 独立绘图组件已有验证；修正状态枚举并保留协作归属。evaluate 与 plots 接入、完整控件原生 GUI、真实手部、第二台 Windows 和本人课程成果仍待完成，M6.4 整体 BLOCKED_EXTERNAL。下文带日期的阶段记录保留历史事实。
 
 下表保留全项目进度便于交接，不表示本工作线负责全部任务。当前执行范围为 `[L]`、`[P:李磊]` 和联合任务中的李磊部分；徐文杰组件作为协作依赖跟踪。
 
@@ -21,9 +21,9 @@
 | M2.3-CORE | DONE | 李磊 | main.py 的 R 重选、取消保留 tracker、重预热、reset/reset_cancelled 事件；循环内 eval 禁 R | .local/m23-core-20261118-203208/unittest.txt；新增 5 项，全量 87 项通过 | DONE 限软件逻辑与 synthetic/mock 验证；CLI --eval 仍拒绝；原生 R 已补验，控件验收未完成 |
 | M2.4 | BLOCKED_EXTERNAL | 李磊/徐文杰 | motion 单元测试部分已通过 | 控件组件与 widget／overlay 测试已就绪（见 M2.2／M2.3），全量 202 项通过 | 待两种任务真实短片，再完成联合回归 |
 | M3.1 | DONE | 李磊 | result_io.py；tests/test_result_io.py；复用 video_io 的 writer/解码检查 | 11 项新增测试＋34 项回归，共 45 项通过；.local/m31-20261117-102014/unittest.txt | 本轮已接入诊断主流程，不代表完整控件闭环完成 |
-| M3.2 | DONE（协作完善） | 李磊 | 诊断主流程（见 M3.2-CORE）＋ M2.3 接入后的 control_value 逐帧写入、overlay 与 R 事件齐备 | 合并后 202 项 unittest 通过；run.json 为 interactive_control，control_available 与 evaluation_eligible 均为 true | 实拍素材下的状态与端口径未验证 |
+| M3.2 | DONE | 李磊 | 协作完善：诊断主流程（见 M3.2-CORE）＋ M2.3 接入后的 control_value 逐帧写入、overlay 与 R 事件齐备 | 合并后 202 项 unittest 通过；run.json 为 interactive_control，control_available 与 evaluation_eligible 均为 true | 实拍素材下的状态与端到端结果未验证 |
 | M3.2-CORE | DONE | 李磊 | main.py 接入 MotionJudge/ResultWriter，真实状态、ROI/配置/版本、退出事件、异常阶段 | 两任务真实 tracker 闭环；注入框配合真实 judge 的动作/重预热；退出/故障检查 | 控件值明确留空，evaluation_eligible=false；仅完成不依赖 X 的部分 |
-| M3.3 | DONE（协作完善） | 李磊 | 成对重跑（见 M3.3-CORE）＋ 带 control_value 的 11 列逐行比对 | 两次 40 帧运行零差异、内容哈希一致；非空目录拒绝覆盖 | 仅 synthetic 素材；实拍效果另归 M1.2 |
+| M3.3 | DONE | 李磊 | 协作完善：成对重跑（见 M3.3-CORE）＋ 带 control_value 的 11 列逐行比对 | 两次 40 帧运行零差异、内容哈希一致；非空目录拒绝覆盖 | 仅 synthetic 素材；实拍效果另归 M1.2 |
 | M3.3-CORE | DONE | 李磊 | tests/test_pipeline.py：两种真实 tracker 独立进程成对重跑、复用已保存 ROI/配置、完整结果防覆盖 | .local/m33-20261117-103641/unittest.txt；每次 18 行预测/18 帧解码，坐标/索引/时间戳一致，原文件哈希不变 | 仅 synthetic motion_diagnostic 软件验收，不是个人实验 |
 | M4.1 | DONE | 徐文杰 | record.py、docs/collection-guide.md、docs/report-template.md、data/README.md | 25 项单元测试（合成帧与模拟 capture，不打开摄像头）；manifest 字段复用 prepare_data 同一定义 | 本机摄像头硬件不可用，真实采集与帧率稳定性未验证 |
 | M4.2 | DONE | 李磊 | prepare_data.py、tests/test_prepare_data.py：计划校验、裁剪/复制/排除、实际日志、原片只读 | 9 项新增测试，全量 60 项通过；.local/m42-20261117-160015/ | 仅 synthetic 软件验证；真实个人素材待提供 |
@@ -37,7 +37,7 @@
 | M6.2 | BLOCKED_EXTERNAL | 李磊 | 实机验收表、本机诊断复验、第二台复验步骤 | docs/acceptance.md 的 M6.2 当前验收表；docs/environment.md | 第二台 Windows 证据与真实短片仍缺 |
 | M6.2-LOCAL | DONE | 李磊 | 当前诊断功能本机复验；两种 tracker 原生 R/Q、首次 ROI 确认/取消、结果核验 | .local/m62-20261118/；87 项测试，KCF 455 帧、CSRT 443 帧读回一致 | 仅本机诊断范围；不是完整产品、手部效果或第二台验收 |
 | M6.3 | BLOCKED_EXTERNAL | 各自 | — | — | 本人真实素材、实验、报告和演示待完成 |
-| M6.4 | BLOCKED_EXTERNAL | 李磊 | 当前交付索引及完成条件审核已完成 | docs/delivery_index.md | 第二台验收及本人课程提交包尚缺，最终交付未通过 |
+| M6.4 | BLOCKED_EXTERNAL | 李磊 | 当前交付索引及完成条件审核已完成 | docs/delivery_index.md | evaluate 与 plots 接入、完整控件原生 GUI、实拍、第二台验收及本人课程提交包尚缺，最终交付未通过 |
 | M6.4-INDEX | DONE | 李磊 | docs/delivery_index.md；deliverables/lilei/submission_index.md；版本/贡献与逐项核对 | .local/m64-20261118/inventory.json：文件、链接、版本和忽略规则检查 | DONE 限当前交付整理；个人索引不入 Git，不是完整课程包 |
 
 M0 尚不整体标为 DONE，但李磊负责的 M0 开发与本机环境工作已完成。M0 当轮未创建业务测试；M1 新增 15 项测试，M2.1 含提交复核共新增 19 项。未创建课程数据、人工标注或实验指标，未修改 roadmap、原开发文档或徐文杰主责组件。M0 提交为 eb4c40f，M1 提交为 e097e69。用户随后授权验证 M2.1 并提交本地 Git，本次提交信息以 Git 历史为准，未推送远端。
@@ -118,3 +118,9 @@ M2.3-CORE 提交前复核（2026-11-18）：Codex 复核重选/取消逻辑、5 
 验证：202 项 unittest 全部通过（新增 6 项，另修订断流和正常完成的既有断言）；pip check、默认双 tracker API、编码/绘图、main.py/record.py --help 和 git diff --check 通过。证据为本修复工作树 .local/pr3-fix-tests.txt、pr3-fix-environment.json 及同前缀日志。全部新素材为 synthetic/mock，未新增摄像头、原生 GUI、实拍手部、学生本人或第二台 Windows 验收。
 
 前文诊断版段落保留历史阶段事实；本分支继承 #3 后已提供 interactive_control 与视频 --eval，不再适用 control_value 留空、组件缺失的旧描述。完整实拍与课程交付仍待单独验收。
+
+## PR #5 审查修复（2026-11-24）
+
+开发人员：李磊（lilei）。PR5-REVIEW-FIX 状态 DONE。复核 PR #5 的 M3.2/M3.3/M5.2 进度同步，修复两个不合法的 DONE（协作完善）状态，将协作说明移入产物栏；更新过期顶部摘要，并明确 M6.4 仍待 evaluate/plots 接入及完整控件原生 GUI 等验收。保留历史测试记录与徐文杰原贡献，不改业务代码。
+
+Codex 在本机现有环境执行全量 unittest：202 项通过，包含两种真实 tracker 的成对重跑、元数据与输出完整性验证；逐文件确认 widgets/overlay/plots/record/control_integration 为 31/24/24/25/11 项；31 行里程碑的六列结构与四种状态精确校验通过，git diff --check 通过。证据：修复工作树 .local/pr5-review-tests-20261124.txt。仅 synthetic/mock 软件验证，未新增实拍、原生 GUI、第二台 Windows、正式实验或学生本人验收。
