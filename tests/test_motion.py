@@ -12,8 +12,8 @@ import main
 from motion import MotionJudge
 
 
-def config(**changes):
-    values = main.load_config("kcf")
+def config(task="kcf", **changes):
+    values = main.load_config(task)
     values.update(window_s=0.25, ema_alpha=1.0, confirm_s=0.0)
     values.update(changes)
     return values
@@ -31,7 +31,7 @@ class MotionTests(unittest.TestCase):
     def test_first_frame_and_insufficient_window_are_unknown(self):
         for task, box in (("kcf", center_box(0.5)), ("csrt", area_box(100))):
             with self.subTest(task=task):
-                judge = MotionJudge(task, config())
+                judge = MotionJudge(task, config(task))
                 for timestamp in (0, 0.1, 0.249):
                     self.assertEqual(judge.update(box, timestamp, 200),
                                      {"state": "UNKNOWN", "feature": None, "ready": False})
@@ -62,13 +62,13 @@ class MotionTests(unittest.TestCase):
     def test_default_decimal_thresholds_do_not_turn_roundoff_into_motion(self):
         for task, box, start, threshold, positive, negative in (
                 ("kcf", center_box, 0.5, 0.02, "RIGHT", "LEFT"),
-                ("csrt", area_box, 100, 0.08, "APPROACH", "AWAY")):
+                ("csrt", area_box, 100, 0.05, "APPROACH", "AWAY")):
             for sign in (-1, 1):
                 for offset in (-1e-8, 0, 1e-8):
                     with self.subTest(task=task, sign=sign, offset=offset):
                         delta = sign * (threshold + offset)
                         changed = start + delta if task == "kcf" else start * (1 + delta)
-                        judge = MotionJudge(task, config())
+                        judge = MotionJudge(task, config(task))
                         judge.update(box(start), 0, 200)
                         expected = (positive if sign > 0 else negative) if offset > 0 else "STILL"
                         result = judge.update(box(changed), 0.25, 200)
@@ -157,7 +157,7 @@ class MotionTests(unittest.TestCase):
                                            ("csrt", area_box, 100, 400)):
             for bad in bad_boxes:
                 with self.subTest(task=task, bad=bad):
-                    judge = MotionJudge(task, config())
+                    judge = MotionJudge(task, config(task))
                     judge.update(box(start), 0, 200)
                     self.assertNotEqual(judge.update(box(changed), 0.25, 200)["state"], "STILL")
                     self.assertEqual(judge.update(bad, 0.5, 200),

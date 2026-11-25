@@ -223,6 +223,8 @@ draw_control 在 draw_overlay 返回的副本上绘制。原 frame 始终保留�
 
 ### 4.3 默认配置
 
+下例为 KCF 配置。CSRT 的生效面积比阈值见 config/csrt.json，当前为 0.05。
+
 ```json
 {
   "resize_width": 640,
@@ -251,7 +253,7 @@ draw_control 在 draw_overlay 返回的副本上绘制。原 frame 始终保留�
 3. 对归一化中心 `u=(x+w/2)/frame_width`（KCF）或面积 `A=w*h`（CSRT）做 EMA，首次直接取原值。
 4. 历史参考为不晚于 `t-window_s` 的最近样本。保留覆盖窗口所需的最少 deque 样本及一个边界前样本；找不到参考则 UNKNOWN。
 5. KCF 特征为平滑 u 的窗口差，超过 ±0.02 分别 RIGHT/LEFT，其他 STILL。
-6. CSRT 特征为 `A_smooth(t)/A_smooth(t_ref)-1`，超过 ±0.08 分别 APPROACH/AWAY，其他 STILL。必须滑动参考，不能一直对首帧。
+6. CSRT 特征为 `A_smooth(t)/A_smooth(t_ref)-1`，高于正阈值或低于负阈值分别输出 APPROACH/AWAY，其他 STILL。必须滑动参考，不能一直对首帧。
 7. 候选标签持续 confirm_s 才更新确认状态；候选改变重新计时；ready 首次变 true 时确认状态初始 STILL。confirm_s=0 时本帧立即采用候选。
 8. tracker ok=false 或边框尺寸非正：LOST、框与特征留空、reset judge、控件冻结；后续跟踪成功也需重新预热。记录 API 失败与框无效的区别。
 9. 滑块值初始 0.5，范围 [0,1]，左右按 ±slider_speed×dt 更新；圆半径初始 45，范围 [20,90]，远近按 ±radius_speed×dt 更新。STILL/UNKNOWN/LOST 不变。
