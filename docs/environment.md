@@ -235,3 +235,19 @@ GUI 操作：关闭首个显示窗口，拖拽 ROI 并 Enter，在取消窗口�
 ## PR #3 软件修复环境复验（2026-11-23）
 
 开发人员：李磊（lilei）；Codex 在独立修复工作树加载既有本机配置，使用原 Miniconda base Python 3.14.10 x64 和精确依赖，未安装或变更环境。pip check、双 tracker API、mp4v/MP4、MJPG/AVI 逐帧解码及绘图通过；202 项 unittest 和 main.py/record.py --help 通过。报告位于该工作树 .local/pr3-fix-environment.json，测试日志 .local/pr3-fix-tests.txt。本轮未打开真实摄像头或原生 GUI，不能替代实拍或第二台机器证据。
+
+## HIK 2K Camera 检测（2026-11-23）
+
+开发人员：李磊（lilei）；Codex 调用已有组件执行检测，未记录学生本人验收。Windows PnP 识别 HIK 2K Camera，状态 OK；DirectShow 枚举确认当前索引 1 为 HIK，索引 0 为 HD Webcam。索引可能随设备连接变化，不能把 PnP 列表顺序当成 OpenCV 索引。
+
+执行 `scripts/check_environment.py --camera 1 --camera-backend dshow --report .local/hik-camera-20261123-1045/camera.json`，退出码 0；DSHOW 连续读取 5 帧，实际尺寸 640×480、3 通道，未显示或保存图像，资源由既有组件释放。设备报告 FPS=0.0，表示本轮未获得有效帧率元数据，不表示实际采集率为零。该脚本主动请求 640×480，本轮不验证 2K 模式、持续采集率或手部跟踪效果。
+
+本轮 pip check、默认环境 API 检查通过；Python/依赖版本与原记录一致，未安装或修改依赖、未修改业务代码或环境检测脚本。原始证据：`.local/hik-camera-20261123-1045/devices.json`、`pnp.json`、`camera.json`。未提交或推送。
+
+## P0 环境与真实录制复验（2026-11-24）
+
+开发人员：李磊（lilei）。沿用现有 base CPython 3.14.10 / contrib 4.14.0.94 / NumPy 2.5.4 / matplotlib 3.11.2；没有新建环境或改依赖。pip check、双 tracker API、MP4/AVI 写入后逐帧读回及绘图通过，证据 .local/p0-20261124/environment.json。完整控件原生窗口验证见 acceptance.md。
+
+用户配合出镜，Codex 调用既有 record.py，以 --camera 1 --backend dshow --seconds 20 录制两段本人工程素材。横移 597 帧、墙钟 20.004 秒、实测 29.844 FPS；远近 600 帧、墙钟 20.026 秒、实测 29.961 FPS。实际为 640×480 彩色、MJPG/AVI、写出 30 FPS；不宣称验证 2K 模式。原片/结果只留本机，保留 raw 哈希与全部尝试。旧五帧探测 FPS=0.0 记录不改写；本轮采集率来自帧数/墙钟，而非设备报告 FPS。
+
+第二台 Windows 状态未新增证据。本轮 HIK 旧记录随同步完整保留并纳入用户授权的本次文档提交，历史“未提交”描述仅指当时状态。

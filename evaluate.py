@@ -1,6 +1,6 @@
 """M5.1 numeric evaluation; synthetic fixtures are not personal experiments.
 
-No plotting dependency. All rates retain counts; aggregation pools sufficient
+The single-run CLI also saves plots. All rates retain counts; aggregation pools sufficient
 statistics instead of averaging per-video rates. Paths are repository-relative
 unless absolute. The CLI refuses diagnostic/incomplete runs.
 """
@@ -11,6 +11,8 @@ import json
 import math
 from pathlib import Path
 import sys
+import shutil
+import tempfile
 
 from main import load_config, variant_config
 from prepare_data import LOG_FIELDS, MANIFEST_FIELDS, read_csv
@@ -530,8 +532,49 @@ def audit_batch(directory, student, frozen_config, *, root=ROOT):
                              'Passing checks does not establish real-hand accuracy or personal acceptance.'])
 
 
+def save_run_evaluation(directory, labels_path, bbox_path=None):
+    """Validate and stage all three outputs before publishing without overwrites.
+
+    summary.json is published last. On an exception, remove only files created
+    by this call, leaving input artifacts and pre-existing outputs untouched.
+    """
+    import plots
+
+    directory = Path(directory)
+    names = ('confusion.png', 'feature_curve.png', 'summary.json')
+    for name in names:
+        if (directory / name).exists():
+            raise ValueError(f'Refusing to overwrite: {directory / name}')
+    summary = evaluate_run(directory, labels_path, bbox_path)
+    rows = predictions(read_csv(directory / 'predictions.csv', list(PREDICTION_FIELDS)),
+                       summary['task'], summary['source_fps'])
+    matrix = summary['confusion']
+    threshold_key = 'dx_threshold' if summary['task'] == 'kcf' else 'area_ratio_threshold'
+    with tempfile.TemporaryDirectory(prefix='.evaluation-', dir=directory) as temporary:
+        staging = Path(temporary)
+        plots.save_confusion(matrix['matrix'], matrix['true_labels'], matrix['pred_labels'],
+                             staging / names[0], task=summary['task'])
+        plots.save_feature_curve([r['timestamp_s'] for r in rows], [r['feature'] for r in rows],
+                                 summary['config'][threshold_key], staging / names[1],
+                                 task=summary['task'])
+        write_json(staging / names[2], summary)
+        created = []
+        try:
+            for name in names:
+                target = directory / name
+                with target.open('xb') as destination:
+                    created.append(target)
+                    with (staging / name).open('rb') as source:
+                        shutil.copyfileobj(source, destination)
+        except BaseException:
+            for target in reversed(created):
+                target.unlink()
+            raise
+    return summary
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Validate runs and compute numeric metrics (no plots).')
+    parser = argparse.ArgumentParser(description='Validate runs, save metrics and single-run plots.')
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--run', type=Path)
     mode.add_argument('--aggregate', type=Path, help='Batch with immediate run subdirectories')
@@ -554,10 +597,12 @@ def main(argv=None):
     try:
         if output.exists():
             raise ValueError(f'Refusing to overwrite: {output}')
-        result = (evaluate_run(args.run, args.labels, args.bbox_gt) if args.run
-                  else aggregate(args.aggregate) if args.aggregate else
-                  audit_batch(args.audit, args.student, args.frozen_config))
-        write_json(output, result)
+        if args.run:
+            save_run_evaluation(args.run, args.labels, args.bbox_gt)
+        else:
+            result = (aggregate(args.aggregate) if args.aggregate else
+                      audit_batch(args.audit, args.student, args.frozen_config))
+            write_json(output, result)
     except (OSError, ValueError, VideoIOError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
