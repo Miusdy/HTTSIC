@@ -15,18 +15,18 @@ Windows 原生 Python 桌面程序：单摄像头输入、单手、首帧手动 
 | 评估与汇总 | `evaluate.py` | 完成 |
 | 控件逻辑与绘制 | `widgets.py` | 完成，已接入主循环 |
 | 画面叠加 | `overlay.py` | 完成，已接入主循环 |
-| 图表输出 | `plots.py` | 完成（未与 evaluate 端到端联调） |
-| 采集工具 | `record.py` | 完成（未在真实摄像头验证） |
-| R 键重选框 | `main.py` | 完成 |
+| 图表输出 | `plots.py` | 完成，已接入单次评估 |
+| 采集工具 | `record.py` | 完成，已在本机用 HIK 摄像头录制两段工程短片 |
+| R 键重选框 | `main.py` | 完成，两种任务已在本机 Windows 窗口验证 |
 
 `predictions.csv` 的 `control_value` 列每帧都有有限数值：KCF 为滑块位置 `[0, 1]`，CSRT 为圆半径 `[20, 90]`；STILL / UNKNOWN / LOST 时冻结不动。画面由 `overlay.draw_overlay` 画框与状态文字，再由 `widgets.draw_control` 叠加控件。
 
-**尚未产生真实实验数据**，因此没有任何指标结论。动作判定的实际效果、阈值合理性、CSRT 在实拍远近素材上的尺度响应都未验证。
+李磊工作线已完成两种任务的本机 Windows GUI 检查，并用两段 HIK 实拍做了基础工程验证。两段素材没有人工真值，不用于计算正式指标。徐文杰另行完成了独立的七段 CSRT 测试，见 [PR #6](https://github.com/Miusdy/HTTSIC/pull/6)；该结果不属于李磊的个人实验。详见[验收记录](docs/acceptance.md)和[交付索引](docs/delivery_index.md)。
 
 ## 环境要求
 
 - Windows 10/11 x64
-- Python 3.11 及以上（本机实测 3.14.7）
+- Python 3.11 及以上；李磊工作线本机验证使用 CPython 3.14.10，见[环境记录](docs/environment.md)
 - 依赖见 `requirements.txt`：OpenCV contrib 4.14.0.94、NumPy 2.5.4、matplotlib 3.11.2
 
 **只能安装 `opencv-contrib-python`**。普通版 `opencv-python` 或 `opencv-python-headless` 缺少 KCF/CSRT，且混装会破坏导入。
@@ -54,9 +54,9 @@ python scripts/check_environment.py
 python -m unittest discover -s tests -v
 ```
 
-第一条检查版本、分发包唯一性、KCF/CSRT 创建与单帧更新；第二条跑全部单元测试（当前 202 项，耗时依机器而异）。
+第一条检查版本、分发包唯一性、KCF/CSRT 创建与单帧更新；第二条跑全部单元测试（PR #6 合并验证记录为 205 项通过，耗时依机器而异）。
 
-只看编辑器与编码链路：
+检查编码与绘图链路：
 
 ```powershell
 python scripts/check_environment.py --codecs --plot
@@ -114,38 +114,9 @@ python evaluate.py --run results/xuwenjie/demo01 --labels data/xuwenjie/annotati
 
 `--aggregate` 汇总整批，`--audit` 复核成对运行。评估拒绝不完整运行、缺帧、标签重叠，不会静默丢帧。
 
-### 出图
+### 自动出图
 
-`evaluate.py --run` 会在运行目录写入 `summary.json`，其中包含混淆矩阵。据此出图：
-
-```python
-import json
-from plots import save_confusion, save_feature_curve
-
-with open("results/xuwenjie/demo01/summary.json", encoding="utf-8") as stream:
-    summary = json.load(stream)
-
-confusion = summary["confusion"]
-save_confusion(confusion["matrix"], confusion["true_labels"],
-               confusion["pred_labels"], "results/xuwenjie/demo01/confusion.png",
-               task="csrt")
-```
-
-特征曲线需要逐帧的 `timestamps` 与 `features`，从 `predictions.csv` 读取后传入：
-
-```python
-import csv
-from plots import save_feature_curve
-
-with open("results/xuwenjie/demo01/predictions.csv", encoding="utf-8-sig", newline="") as stream:
-    rows = list(csv.DictReader(stream))
-
-save_feature_curve([float(r["timestamp_s"]) for r in rows],
-                   [float(r["feature"]) if r["feature"] else None for r in rows],
-                   0.08, "results/xuwenjie/demo01/feature_curve.png", task="csrt")
-```
-
-`plots.py` 只画传入的数据，不重算分母；缺失的 feature 会让曲线断开而不是插值为 0。
+单次 `evaluate.py --run` 成功后会在运行目录生成 `summary.json`、`confusion.png` 和 `feature_curve.png`。特征曲线使用 `run.json` 记录的该次生效阈值；缺失特征处断线，不插值为 0。若任一产物已存在，命令会拒绝覆盖。
 
 ## 数据流程
 
@@ -155,10 +126,8 @@ save_feature_curve([float(r["timestamp_s"]) for r in rows],
                    data/<student>/clean/*.mp4 + cleaning_log.csv
                          ↓ main.py
                    results/<student>/<run>/{predictions,events}.csv + run.json
-                         ↓ evaluate.py --run / --aggregate
-                   summary.json / aggregate.json
-                         ↓ plots.py
-                   confusion.png / feature_curve.png
+                         ↓ evaluate.py --run（另用 --aggregate 做批次汇总）
+                   summary.json + confusion.png + feature_curve.png
 ```
 
 ## 目录结构
@@ -193,10 +162,9 @@ python -m unittest discover -s tests -v
 
 ## 已知限制
 
-1. **本机摄像头不可用**，属硬件层面问题（设备未枚举到 USB 总线），因此 `record.py` 与 `main.py --camera` 在本机无法完成真实采集验证。
-2. **无真实手部短片**。动作判定的实际效果、阈值合理性、CSRT 在实拍远近素材上的尺度响应均未验证；合成素材上 CSRT 无法可靠触发 APPROACH（目标无纹理时尺度估计失效），所以 CSRT 控件的"跟随增长"只在单元测试层面验证过。
-3. R 键重选框的交互流程只在模拟按键下测试过，未在真实窗口手工操作验证。
-4. 所有指标结论都不存在——尚未产生任何正式实验数据。
+1. 本机已验证摄像头录制，以及 KCF/CSRT 的原生 ROI、R 键重选和 Q 键退出；第二台 Windows 的依赖、GUI、编码和摄像头验收在仓库中仍未见证据。
+2. 两段实拍仅用于基础工程检查。大框曾发生漂移，掌部 ROI 同片复验可见跟随与控件响应，但不证明长时稳定性、困难场景效果或真实距离。
+3. 徐文杰的七段 CSRT 测试有独立结果（[PR #6](https://github.com/Miusdy/HTTSIC/pull/6)），简单场景仍有退化；它不替代李磊的个人标注、正式实验或课程交付。
 
 ## 分工
 
@@ -205,4 +173,4 @@ python -m unittest discover -s tests -v
 | 李磊（`lilei`） | 框架、配置、`main.py`、`tracking.py`、`motion.py`、`video_io.py`、`result_io.py`、`prepare_data.py`、`evaluate.py`、核心测试 |
 | 徐文杰（`xuwenjie`） | `widgets.py`、`overlay.py`、`plots.py`、`record.py`、`scripts/check_environment.py`、README 与采集文档、CSRT 个人实验 |
 
-详见 `AGENTS.md`、`docs/roadmap.md`、`docs/contributions.md`。
+详见 [协作约定](AGENTS.md)、[路线图](docs/roadmap.md)、[贡献记录](docs/contributions.md)。采集与报告分别参见[数据采集指南](docs/collection-guide.md)和[个人实验报告模板](docs/report-template.md)。

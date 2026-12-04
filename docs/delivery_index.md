@@ -1,18 +1,18 @@
 # 李磊工作线交付索引与完成条件核对
 
-核对日期：2026-11-18（Asia/Shanghai）。开发人员：李磊（lilei）。整理及核验：Codex 辅助；未记录学生本人逐项验收。
+核对日期：2026-12-04（Asia/Shanghai）。开发人员：李磊（lilei）。本次由 AI 对照主分支更新文档，未重新执行软件测试或人工验收。
 
-本索引对应当前诊断软件成果，不是完整产品发布或课程提交包。李磊的跟踪、动作、存储、清洗、数值评估与自动审计核心已实现；完整控件集成、真实实验与第二台 Windows 验收尚未完成。M6.4-INDEX 为 DONE，最终交付 M6.4 为 BLOCKED_EXTERNAL。
+本索引对应共享软件与李磊工作线，不是正式发布或完整课程包。控件集成、单次评估自动出图、本机双任务原生 GUI 及两段实拍工程验证已有记录。徐文杰的个人 CSRT 实验另见 [PR #6](https://github.com/Miusdy/HTTSIC/pull/6)，不计入李磊的个人实验。M6.4-INDEX 为 DONE；第二台 Windows 验收与李磊个人课程包尚未核实，M6.4 仍为 BLOCKED_EXTERNAL。
 
 ## 版本与可追溯性
 
 | 标识 | 实际值及含义 |
 |---|---|
 | 仓库 | [Miusdy/HTTSIC](https://github.com/Miusdy/HTTSIC) |
-| 本轮开始时的已提交基线 | `bc87767b96f7c4317b4f143772fc8a742a0c3218`（含 M6.2 记录） |
-| 最近一次业务代码变更 | `f9cd3305264ffdfbfcb74f0685a2fcb87b063052`（M2.3 重选框核心） |
-| 交付状态 | 本轮仅整理索引与记录，未创建正式 release 或 Git tag；提交前的新增文档不属于上述基线 |
-| 当前运行输出 | `motion_diagnostic`，`control_available=false`、`evaluation_eligible=false`，`--eval` 被拒绝 |
+| 本次文档核对的代码基线 | [57a3c4f](https://github.com/Miusdy/HTTSIC/commit/57a3c4f21c15bc514e0d959fa981bbfba7c86daf)（合并 PR #6；记录 205 项测试通过） |
+| 完整控件与自动出图证据 | [6810a95](https://github.com/Miusdy/HTTSIC/commit/6810a9597f7399baab6b31c86b06e799119a90dd)（11 月 24 日本机 P0 验证） |
+| 交付状态 | 本次仅同步文档，未创建正式 release 或 Git tag |
+| 当前运行输出 | `interactive_control`，`control_available=true`、`evaluation_eligible=true`；`--eval` 仅限视频且禁用 R。11 月 18 日的 `motion_diagnostic` 为历史范围 |
 | 运行版本记录 | [result_io.py](../result_io.py) 保存 Git HEAD 和工作区修改状态；不能只看 HEAD 推断未提交内容 |
 | 本机环境 | Windows 11 x64、CPython 3.14.10；精确依赖见 [requirements.txt](../requirements.txt) |
 
@@ -24,26 +24,36 @@
 
 | 交付内容 | 入口 | 范围 |
 |---|---|---|
-| 唯一跟踪入口、配置与诊断主循环 | [main.py](../main.py) | 单输入/单手、ROI、R/Q、动作与结果接入；未接控件 |
+| 唯一跟踪入口、配置与交互主循环 | [main.py](../main.py) | 单输入/单手、ROI、R/Q、动作、控件与结果写出 |
 | 双 tracker 与 ROI 校验 | [tracking.py](../tracking.py) | KCF/CSRT 框架均由李磊工作线负责 |
 | 动作核心 | [motion.py](../motion.py) | 归一化横移/滑动面积比、EMA、确认、UNKNOWN/LOST/reset |
 | 视频输入输出 | [video_io.py](../video_io.py) | 源时间、等比例缩放、编码与实际解码核验 |
 | 运行结果 | [result_io.py](../result_io.py) | predictions/events CSV、run.json、视频及异常状态 |
 | 独立清洗 | [prepare_data.py](../prepare_data.py) | 人工计划与实际日志分离、原片只读、防覆盖 |
-| 数值评估及配对审计 | [evaluate.py](../evaluate.py) | 指标、汇总、冻结配置/评分集合与划分检查；拒绝诊断运行 |
-| 默认参数 | [kcf.json](../config/kcf.json)、[csrt.json](../config/csrt.json) | 开发默认值，不是经实拍调参冻结的个人配置 |
-| 软件验证 | [test_motion.py](../tests/test_motion.py)、[test_pipeline.py](../tests/test_pipeline.py)、[test_result_io.py](../tests/test_result_io.py)、[test_prepare_data.py](../tests/test_prepare_data.py)、[test_evaluate.py](../tests/test_evaluate.py) | 87 项测试；pipeline 含明确标识的 synthetic 生成逻辑 |
+| 数值评估及配对审计 | [evaluate.py](../evaluate.py) | 单次生成 `summary.json` 和两张图；批次汇总与配对审计检查冻结配置、评分集合和划分 |
+| 控件、叠加、绘图与采集 | [widgets.py](../widgets.py)、[overlay.py](../overlay.py)、[plots.py](../plots.py)、[record.py](../record.py) | 徐文杰主责组件，已用于共享程序 |
+| 默认参数 | [kcf.json](../config/kcf.json)、[csrt.json](../config/csrt.json) | CSRT 默认面积比阈值 `0.05` 来自 PR #6；仓库默认值不替代个人实验冻结配置 |
+| 软件验证 | [tests/](../tests/)、[test_pipeline.py](../tests/test_pipeline.py)、[test_widgets.py](../tests/test_widgets.py) | 包含明确标识的合成素材及控件回归 |
+| 使用与交接 | [README](../README.md)、[采集指南](collection-guide.md)、[报告模板](report-template.md)、[数据目录说明](../data/README.md) | 现有入口；分工不变 |
 | 环境检查 | [check_environment.py](../scripts/check_environment.py) | 规划归属 X，身份范围明确前由 AI 辅助实现，保留历史归属 |
 | 协作约定与技术契约 | [AGENTS.md](../AGENTS.md)、[roadmap.md](roadmap.md) | 身份/分工边界及固定接口；旧背景文档不覆盖契约 |
 | 状态、环境、验收、贡献 | [progress.md](progress.md)、[environment.md](environment.md)、[acceptance.md](acceptance.md)、[contributions.md](contributions.md) | 区分实际软件实现、工具验证、学生本人验收 |
 
-运行前按 environment.md 选择该机器已有 base 解释器，使用其 `-m pip`；本机可点源 `.local/use-environment.ps1`。四个已有 CLI 的 `--help` 已在 M6.2 验证。本索引不替代尚未完成的 X 主责 README 或采集指南。
+运行前按 environment.md 选择该机器已有 base 解释器，使用其 `-m pip`；本机可点源 `.local/use-environment.ps1`。四个已有 CLI 的 `--help` 已在 M6.2 验证。实际操作以 README 和采集指南为准。
 
 ## 验收证据索引
 
+| 当前相关证据 | 实际结论 | 记录 |
+|---|---|---|
+| 11 月 24 日 P0 本机验证 | KCF/CSRT 原生操作、评估出图、两段工程短片；无人工真值或正式准确率 | [验收记录](acceptance.md)，原始证据 `.local/p0-20261124/` |
+| PR #6 合并验证 | 205 项单元测试、依赖与双 tracker API 检查通过；本次文档更新未重跑 | [合并提交](https://github.com/Miusdy/HTTSIC/commit/57a3c4f21c15bc514e0d959fa981bbfba7c86daf) |
+| 徐文杰个人 CSRT 实验 | 七段冻结测试；整体指标有所改善，简单场景退化 | [PR #6](https://github.com/Miusdy/HTTSIC/pull/6)，不计入李磊个人课程包 |
+
+### 11 月 18 日诊断阶段历史证据
+
 | 证据 | 实际结论 | 保存位置（相对仓库根目录，不随 Git 分发） |
 |---|---|---|
-| M6.2 软件测试 | 87 项通过；仅当前软件/synthetic 范围 | `.local/m62-20261118/unittest.txt` |
+| M6.2 软件测试 | 87 项通过；仅当时软件/合成素材范围 | `.local/m62-20261118/unittest.txt` |
 | 环境、编码、摄像头探测 | 双 tracker、双编码各 12 帧读回、绘图；摄像头 5 帧读取 | `.local/m62-20261118/environment.json` |
 | KCF 原生 R 确认/取消、Q | 455 行预测 / 455 帧解码，重选后 UNKNOWN | `.local/m62-20261118/gui-kcf/` |
 | CSRT 原生 R 确认/取消、Q | 443 行预测 / 443 帧解码；共享框架验证 | `.local/m62-20261118/gui-csrt/` |
@@ -57,26 +67,26 @@
 
 | 条件 | 状态 | 结论与后续责任 |
 |---|---|---|
-| 所有必做源码和配置、CLI help | BLOCKED_EXTERNAL | 已有 L 核心和四个 CLI；X 的 widgets.py、overlay.py、plots.py、record.py 缺失，完整集成未完成 |
-| 精确依赖、Windows 环境记录、README、roadmap | BLOCKED_EXTERNAL | requirements/环境/roadmap 已有；X 的 README.md 缺失，第二台证据待提供 |
-| 模板、自动测试、synthetic 生成逻辑 | BLOCKED_EXTERNAL | 五份测试及生成逻辑已有；X 的 tests/test_widgets.py、docs/templates 下 manifest/cleaning_plan/labels/bbox_gt CSV 与 report_template.md 缺失 |
+| 所有必做源码和配置、CLI help | DONE | 两条完整交互路径及其组件已入库；已有 CLI help 检查记录 |
+| 精确依赖、Windows 环境记录、README、roadmap | BLOCKED_EXTERNAL | 文档与依赖文件已入库，本机环境有记录；第二台证据仍待提供 |
+| 模板、自动测试、合成数据生成逻辑 | BLOCKED_EXTERNAL | 报告模板、采集指南及回归测试已入库；主分支没有 `docs/templates/` 独立 CSV 模板目录，若交付要求独立文件仍须确认 |
 | 含日期、系统、命令、结果和缺项的验收记录 | DONE | acceptance.md 当前实机表齐全；记录齐全不等于所有验收通过 |
-| 进度状态真实，无伪实现或未解释占位 | DONE | 诊断限制与外部阻塞已列出；本轮核对文档/文件状态，不宣称穷尽式代码正确性证明 |
+| 进度状态真实，无伪实现或未解释占位 | DONE | 现有验证范围与外部阻塞已列出；本轮核对文档/文件状态，不宣称穷尽式代码正确性证明 |
 | Git 排除个人环境、素材、结果与交付包；身份真实 | DONE | 核对跟踪文件及忽略规则；使用既有李磊身份，不改写历史作者；绝对路径不写入业务代码 |
 
-另缺 X 主责 `docs/data_collection.md`、`data/README.md`，属于采集/导入交接；本工作线不接管。源码集合尚不满足完整软件交付条件。
+本表仅核对仓库文件与已有证据，不等同于完整软件交付验收。
 
 ## roadmap 8.2 李磊个人课程包逐项核对
 
-个人索引现存于被忽略的 `deliverables/lilei/submission_index.md`。它指向当前仓库和以下缺件清单，不表示已打包素材或已完成报告。当前 `data/lilei`、`results/lilei` 均不存在；本轮不创建空素材、假标签或实验目录。
+11 月 18 日记录指向被 Git 忽略的 `deliverables/lilei/submission_index.md`。11 月 24 日又记录了两段本机实拍、清洗日志和工程运行；这些材料不入库，也不等于完整课程数据。本次未检查本地个人目录，以下保留尚未核实的交付条件。
 
 | 课程包项 | 状态 | 缺项与验收条件 |
 |---|---|---|
-| submission_index.md | DONE | 仅当前状态索引；源码仍在仓库，未复制进独立完整提交包 |
+| submission_index.md | DONE | 历史记录已建立个人索引，本次未复核本地现状；不代表完整提交包 |
 | raw/ | BLOCKED_EXTERNAL | 本人 12 段实拍、独立来源，不能用 synthetic 替代 |
 | clean/ | BLOCKED_EXTERNAL | 原片就绪后按本人质量理由清洗，并保留对应关系 |
 | annotations/ | BLOCKED_EXTERNAL | 全片动作区间及抽查框需人工标注 |
-| manifest.csv、cleaning_plan.csv、cleaning_log.csv | BLOCKED_EXTERNAL | 本人采集信息、人工计划和实际程序日志均未产生 |
+| manifest.csv、cleaning_plan.csv、cleaning_log.csv | BLOCKED_EXTERNAL | 两段工程素材已有相关记录；待核实覆盖完整课程数据的采集、计划与日志 |
 | experiments/ | BLOCKED_EXTERNAL | 本人 7 个测试视频 × baseline/improved 共 14 次完整正式运行 |
 | aggregate/ | BLOCKED_EXTERNAL | 可复算汇总及配对审计需真实合格结果 |
 | report.md | BLOCKED_EXTERNAL | 需真实数据、参数/指标、至少两个真实失败案例、局限、贡献与 AI 辅助说明 |
@@ -88,12 +98,12 @@
 
 | 门槛 | 状态 | 实际边界 |
 |---|---|---|
-| 两种任务能运行 | BLOCKED_EXTERNAL | 两种诊断跟踪/动作路径已运行，滑块/圆的完整交互尚缺 |
-| 数据来源独立、清洗可追溯 | BLOCKED_EXTERNAL | 清洗软件已验证，个人数据链尚未建立 |
-| 失败帧不误控 | BLOCKED_EXTERNAL | LOST/UNKNOWN 与重预热已验证，控件冻结仍需组件联调 |
-| 结果可复算 | BLOCKED_EXTERNAL | 数值评估与配对审计已通过 synthetic 测试，无个人正式结果 |
-| Windows 验证有证据 | BLOCKED_EXTERNAL | 本机诊断范围已有，第二台及完整产品待验收 |
+| 两种任务能运行 | DONE | 本机已运行 KCF 滑块与 CSRT 圆的完整交互 |
+| 数据来源独立、清洗可追溯 | BLOCKED_EXTERNAL | 两段工程素材有清洗记录，完整个人数据链待核实 |
+| 失败帧不误控 | DONE | 本机 GUI 已检查 STILL/UNKNOWN 冻结和重选后状态；LOST 冻结由自动回归覆盖 |
+| 结果可复算 | BLOCKED_EXTERNAL | 数值评估与配对审计已通过合成测试；李磊的正式结果待核实 |
+| Windows 验证有证据 | BLOCKED_EXTERNAL | 本机完整控件验证有记录；第二台 Windows 待提供独立证据 |
 
-简单背景准确率 ≥85%、各类召回 ≥75%、IoU≥0.5 比例 ≥80%、640 宽算法 FPS≥15 是建议实验目标，当前均无真实实验结论。processing_ms 尚缺 control 耗时，不能据此声称完整算法 FPS 达标。
+简单背景准确率 ≥85%、各类召回 ≥75%、IoU≥0.5 比例 ≥80%、640 宽算法 FPS≥15 是建议实验目标，不是达标结论。李磊的两段工程验证没有真值；徐文杰独立的 CSRT 结果以 PR #6 为准。
 
-M6.1 的 README/指南/模板仍缺；M6.2 第二台与完整功能待验收；M6.3 个人提交包仍缺。M6.4 的索引、贡献说明和逐项审核可完成，最终交付验收仍被上述外部输入阻塞。解除阻塞后按顺序完成：X 组件交接 → L 完整集成与两台验收 → 本人采集/标注/调参冻结 → 14 次正式运行及审计 → 报告/演示/课程包 → 更新索引与版本并重新核对。不得仅因清单已写完将全项目标为 DONE。
+M6.1 的 README、采集指南和报告模板已入库；M6.2 本机验证有记录，第二台待独立复验；M6.3 个人课程包待核实。M6.4-INDEX 已完成，最终验收仍为 BLOCKED_EXTERNAL。补齐第二台报告与个人数据、正式运行及配对审计、报告和演示后，再更新交付版本与状态。
